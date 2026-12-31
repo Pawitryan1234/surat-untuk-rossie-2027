@@ -14,6 +14,7 @@
 </head>
 <body>
   <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+  <div class="yt-bg-host" id="yt-bg-host" aria-hidden="true"><div id="yt-bg-player"></div></div>
 
   <!-- Layer 2A: Soft pastel ambient parallax shapes -->
   <div class="ambient-layer" id="ambient-layer" aria-hidden="true">
@@ -341,30 +342,20 @@
             <div class="soundtrack-top">
               <div class="vinyl" id="wrapped-vinyl" aria-hidden="true"><span class="vinyl-dot"></span></div>
               <div class="soundtrack-info">
-                <span class="stat-badge lav" style="display:inline-block;">Soundtrack Rossie</span>
-                <h3 class="stat-title" style="margin-block-start:6px;font-size:1rem;">Putar Lagu Asli Langsung</h3>
-                <div class="soundtrack-list" role="group" aria-label="Pilih lagu YouTube">
+                <span class="stat-badge lav" style="display:inline-block;">Soundtrack Latar Rossie</span>
+                <h3 class="stat-title" style="margin-block-start:6px;font-size:1rem;">Ganti Lagu Latar Belakang</h3>
+                <div class="soundtrack-list" role="group" aria-label="Pilih lagu latar belakang">
                   <button type="button" class="song-chip is-active" data-yt-id="a7fzkqLozwA" data-yt-title="Lauv — I Like Me Better">♪ I Like Me Better</button>
                   <button type="button" class="song-chip" data-yt-id="zuoSn3ObMz4" data-yt-title="NCT DREAM — Candy">♪ NCT DREAM • Candy</button>
                   <button type="button" class="song-chip" data-yt-id="VbIf3z2SqHg" data-yt-title="MARK — Child (NCT LAB)">♪ MARK • Child</button>
                 </div>
               </div>
             </div>
-            <div class="yt-player-wrap" id="yt-player-wrap" data-active="0">
-              <iframe
-                id="yt-player-frame"
-                src="https://www.youtube-nocookie.com/embed/a7fzkqLozwA?rel=0&modestbranding=1"
-                title="Lauv — I Like Me Better"
-                loading="lazy"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                referrerpolicy="strict-origin-when-cross-origin"
-                allowfullscreen>
-              </iframe>
-            </div>
             <div class="yt-caption-row">
-              <span id="yt-now-playing">Lagu terpilih: <strong>Lauv — I Like Me Better</strong></span>
-              <a id="yt-open-link" class="yt-ext-link" href="https://www.youtube.com/watch?v=a7fzkqLozwA" target="_blank" rel="noopener noreferrer">Buka di YouTube ↗</a>
+              <span id="yt-now-playing">Lagu latar terpilih: <strong>Lauv — I Like Me Better</strong></span>
+              <a id="yt-open-link" class="yt-ext-link" href="https://www.youtube.com/watch?v=a7fzkqLozwA" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
             </div>
+            <button type="button" class="btn btn-soft btn-sm btn-block" id="btn-soundtrack-play">⏸ Jeda Lagu Latar</button>
           </article>
         </div>
       </section>
