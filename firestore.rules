@@ -16,6 +16,7 @@ rules_version = '2';
 //   - quizCompleted: bool
 //   - letterOpened: bool
 //   - letterOpenedAt: string (0..40 chars; empty if unopened)
+//   - nextDateFoods: list of strings (0..9 unique allowed food IDs)
 //   - createdAt: timestamp (server timestamp on create, immutable)
 //   - updatedAt: timestamp (server timestamp on create and update)
 //
@@ -116,8 +117,20 @@ service cloud.firestore {
         'quizCompleted',
         'letterOpened',
         'letterOpenedAt',
+        'nextDateFoods',
         'createdAt',
         'updatedAt'
+      ];
+      let allowedFoods = [
+        'sushi',
+        'selat-solo',
+        'dark-choco',
+        'kopi-matcha',
+        'dimsum',
+        'ramen',
+        'gelato',
+        'momotato',
+        'soto'
       ];
       return hasRequiredAndOnlyFields(data, allowedFields) &&
         isNonEmptyString(data.uid, 128) &&
@@ -128,6 +141,10 @@ service cloud.firestore {
         data.quizCompleted is bool &&
         data.letterOpened is bool &&
         isBoundedString(data.letterOpenedAt, 40) &&
+        data.nextDateFoods is list &&
+        data.nextDateFoods.size() <= 9 &&
+        data.nextDateFoods.hasOnly(allowedFoods) &&
+        data.nextDateFoods.size() == data.nextDateFoods.toSet().size() &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }

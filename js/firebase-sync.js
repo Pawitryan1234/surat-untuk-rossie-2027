@@ -1,6 +1,25 @@
-import { ADMIN_EMAIL, DEFAULT_BUCKET } from './data.js';
+import { ADMIN_EMAIL, DEFAULT_BUCKET, FOOD_OPTIONS } from './data.js';
 
 const FIREBASE_CDN = 'https://www.gstatic.com/firebasejs/11.10.0';
+const ALLOWED_FOOD_IDS = new Set(FOOD_OPTIONS.map((f) => f.id));
+
+/**
+ * Deduplicates and filters picked food IDs against FOOD_OPTIONS (max 9).
+ */
+export function sanitizeFoodIds(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const raw of list) {
+    if (typeof raw !== 'string') continue;
+    const id = raw.trim();
+    if (!ALLOWED_FOOD_IDS.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+    if (out.length >= 9) break;
+  }
+  return out;
+}
 
 export const OperationType = Object.freeze({
   CREATE: 'create',
@@ -119,7 +138,7 @@ export async function signInWithGoogle() {
     return {
       ok: false,
       code: 'cloud-unavailable',
-      message: 'Koneksi Cloud sedang offline. Perubahan kamu tetap aman tersimpan di HP ini.'
+      message: 'Lagi belum bisa nyambung internet nih. Tenang, pilihan kamu tetap aman di HP ini.'
     };
   }
 
@@ -144,8 +163,8 @@ export async function signInWithGoogle() {
       standaloneUrl: standaloneUrl.toString(),
       message:
         code === 'auth/popup-closed-by-user'
-          ? 'Login Google dibatalkan. Klik lagi kapan saja kalau mau sinkron ke Cloud.'
-          : 'Popup login terblokir atau halaman dibuka di preview internal. Buka di browser utama (Chrome/Safari) lalu coba lagi.'
+          ? 'Masuk Google-nya batal dulu ya. Kapan-kapan klik lagi aja kalau mau disimpan bareng.'
+          : 'Jendela masuk Google ke-block atau lagi dibuka di preview internal. Coba buka di browser utama (Chrome/Safari) dulu ya.'
     };
   }
 }
@@ -157,9 +176,29 @@ export async function signOutGoogle() {
 }
 
 /**
- * Syncs the current user's funny stats (Mark Lee dodge attempts, quiz score, letter opened)
+ * Fetches the signed-in user's existing gift session doc (returns null if missing/offline).
  */
-export async function syncGiftSession(localStats) {
+export async function fetchGiftSession() {
+  if (!ready || !db || !currentUser) return null;
+  const { doc, getDoc } = firebaseMod.fsSdk;
+  try {
+    const snap = await getDoc(doc(db, 'gift_sessions', currentUser.uid));
+    return snap.exists() ? snap.data() : null;
+  } catch {
+    return null;
+  }
+}
+
+function clampInt(val, min, max, fallback = 0) {
+  const n = Number(val);
+  const safe = Number.isFinite(n) ? Math.round(n) : fallback;
+  return Math.max(min, Math.min(max, safe));
+}
+
+/**
+ * Syncs the current user's funny stats (Mark Lee dodge attempts, quiz score, letter opened, nextDateFoods)
+ */
+export async function syncGiftSession(localStats, { allowEmptyFoods = true } = {}) {
   if (!ready || !db || !currentUser) return false;
   const { doc, getDoc, setDoc, serverTimestamp } = firebaseMod.fsSdk;
   const uid = currentUser.uid;
@@ -168,14 +207,31 @@ export async function syncGiftSession(localStats) {
   try {
     const existing = await getDoc(ref);
     const prev = existing.exists() ? existing.data() : null;
+    const prevFoods = sanitizeFoodIds(prev?.nextDateFoods ?? []);
+    const localFoods = Array.isArray(localStats?.nextDateFoods)
+      ? sanitizeFoodIds(localStats.nextDateFoods)
+      : null;
+    const nextDateFoods =
+      localFoods === null
+        ? prevFoods
+        : !allowEmptyFoods && localFoods.length === 0 && prevFoods.length > 0
+          ? prevFoods
+          : localFoods;
     const payload = {
       uid,
       displayName: (currentUser.displayName || 'Rossie').slice(0, 80),
-      markLeeAttempts: Math.min(999, Math.max(prev?.markLeeAttempts || 0, Number(localStats.markLeeAttempts) || 0)),
-      quizScore: Math.min(5, Math.max(prev?.quizScore || 0, Number(localStats.quizScore) || 0)),
-      quizCompleted: Boolean(prev?.quizCompleted || localStats.quizCompleted),
-      letterOpened: Boolean(prev?.letterOpened || localStats.letterOpened),
-      letterOpenedAt: String(prev?.letterOpenedAt || localStats.letterOpenedAt || '').slice(0, 40),
+      markLeeAttempts: Math.max(
+        clampInt(prev?.markLeeAttempts, 0, 999, 0),
+        clampInt(localStats?.markLeeAttempts, 0, 999, 0)
+      ),
+      quizScore: Math.max(
+        clampInt(prev?.quizScore, 0, 5, 0),
+        clampInt(localStats?.quizScore, 0, 5, 0)
+      ),
+      quizCompleted: Boolean(prev?.quizCompleted || localStats?.quizCompleted),
+      letterOpened: Boolean(prev?.letterOpened || localStats?.letterOpened),
+      letterOpenedAt: String(prev?.letterOpenedAt || localStats?.letterOpenedAt || '').slice(0, 40),
+      nextDateFoods,
       createdAt: prev?.createdAt || serverTimestamp(),
       updatedAt: serverTimestamp()
     };
@@ -220,7 +276,7 @@ export async function migrateBucketItemsToCloud(localItems) {
         status: String(it.status || 'Harapan baru').slice(0, 40),
         done: Boolean(it.done),
         isCustom: Boolean(it.isCustom),
-        sortOrder: Math.min(1000, Math.max(0, Number(it.sortOrder ?? i + 1))),
+        sortOrder: clampInt(it.sortOrder ?? i + 1, 0, 1000, i + 1),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
       });
@@ -281,7 +337,7 @@ export async function addCloudBucketItem({ title, desc, sortOrder }) {
       status: 'Harapan baru',
       done: false,
       isCustom: true,
-      sortOrder: Math.min(1000, Math.max(1, Number(sortOrder) || 10)),
+      sortOrder: clampInt(sortOrder || 10, 1, 1000, 10),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp()
     });

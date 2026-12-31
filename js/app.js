@@ -1,12 +1,22 @@
-import { MEMORIES, QUIZ, DEFAULT_BUCKET, MOOD_OPTIONS } from './data.js';
+import { MEMORIES, QUIZ, DEFAULT_BUCKET, MOOD_OPTIONS, FOOD_OPTIONS } from './data.js';
 import { MusicBox } from './audio.js';
-import { Confetti, initTiltCards, initScrollMotion, playEnvelopeOpen } from './motion.js';
+import {
+  Confetti,
+  initTiltCards,
+  initScrollMotion,
+  runDirectionalTransition,
+  animateLightboxOpen,
+  animateLightboxClose,
+  playEnvelopeOpen
+} from './motion.js';
 import {
   initFirebase,
   signInWithGoogle,
   signOutGoogle,
   getCurrentUser,
   isAdminUser,
+  fetchGiftSession,
+  sanitizeFoodIds,
   syncGiftSession,
   migrateBucketItemsToCloud,
   subscribeUserBucket,
@@ -24,6 +34,7 @@ import {
 const STORAGE_BUCKET_KEY = 'rossie_bucket_2027_v2';
 const STORAGE_STATS_KEY = 'rossie_stats_2027_v2';
 const STORAGE_REPLIES_KEY = 'rossie_replies_2027_v2';
+const FOOD_BY_ID = new Map(FOOD_OPTIONS.map((f) => [f.id, f]));
 
 function loadJSON(key, fallback) {
   try {
@@ -39,13 +50,15 @@ function saveJSON(key, val) {
   } catch {}
 }
 
-let localStats = loadJSON(STORAGE_STATS_KEY, () => ({
-  markLeeAttempts: 0,
-  quizScore: 0,
-  quizCompleted: false,
-  letterOpened: false,
-  letterOpenedAt: ''
-}));
+const rawStats = loadJSON(STORAGE_STATS_KEY, () => ({}));
+let localStats = {
+  markLeeAttempts: Number(rawStats?.markLeeAttempts) || 0,
+  quizScore: Number(rawStats?.quizScore) || 0,
+  quizCompleted: Boolean(rawStats?.quizCompleted),
+  letterOpened: Boolean(rawStats?.letterOpened),
+  letterOpenedAt: typeof rawStats?.letterOpenedAt === 'string' ? rawStats.letterOpenedAt : '',
+  nextDateFoods: sanitizeFoodIds(rawStats?.nextDateFoods)
+};
 
 let bucketItems = loadJSON(STORAGE_BUCKET_KEY, () =>
   DEFAULT_BUCKET.map((x) => ({ ...x }))
@@ -61,10 +74,15 @@ let unsubReplies = null;
 let unsubRecap = null;
 
 function persistStats(patch = {}) {
-  localStats = { ...localStats, ...patch };
+  const hasFoodPatch = 'nextDateFoods' in patch;
+  const nextPatch = { ...patch };
+  if (hasFoodPatch) {
+    nextPatch.nextDateFoods = sanitizeFoodIds(nextPatch.nextDateFoods);
+  }
+  localStats = { ...localStats, ...nextPatch };
   saveJSON(STORAGE_STATS_KEY, localStats);
   if (getCurrentUser()) {
-    syncGiftSession(localStats).catch(() => {});
+    syncGiftSession(localStats, { allowEmptyFoods: hasFoodPatch }).catch(() => {});
   }
 }
 
@@ -106,6 +124,27 @@ async function closeTopLayer(dialog) {
   dialog.close();
 }
 
+const lightboxDialog = document.getElementById('lightbox-dialog');
+let activeLightboxIdx = 0;
+let activeSourceEl = null;
+let lightboxShowingVid = false;
+let lightboxClosing = false;
+
+function requestCloseDialog(dlg) {
+  if (dlg === lightboxDialog) {
+    if (!lightboxDialog.open || lightboxClosing) return;
+    lightboxClosing = true;
+    const rect = activeSourceEl?.getBoundingClientRect?.() || null;
+    animateLightboxClose(lightboxDialog, rect, () => {
+      closeTopLayer(lightboxDialog).finally(() => {
+        lightboxClosing = false;
+      });
+    });
+    return;
+  }
+  closeTopLayer(dlg);
+}
+
 if (!('closedBy' in HTMLDialogElement.prototype)) {
   const outside = (e, dlg) => {
     const r = dlg.getBoundingClientRect();
@@ -115,7 +154,7 @@ if (!('closedBy' in HTMLDialogElement.prototype)) {
     let pressedOut = false;
     dlg.addEventListener('pointerdown', (e) => { pressedOut = outside(e, dlg); });
     dlg.addEventListener('pointerup', (e) => {
-      if (pressedOut && outside(e, dlg)) closeTopLayer(dlg);
+      if (pressedOut && outside(e, dlg)) requestCloseDialog(dlg);
     });
   }
 }
@@ -123,15 +162,28 @@ if (!('closedBy' in HTMLDialogElement.prototype)) {
 for (const dlg of document.querySelectorAll('dialog')) {
   dlg.addEventListener('cancel', (e) => {
     e.preventDefault();
-    closeTopLayer(dlg);
+    requestCloseDialog(dlg);
   });
 }
 
 const SVG_ICONS = {
-  heart: '<svg viewBox="0 0 60 60" fill="none"><circle cx="30" cy="30" r="28" fill="#FFE6EC"/><path d="M30 45s-13-8.5-15.5-15.5c-2-6 2-11 7.5-11 3.7 0 6.2 2 8 4.8 1.8-2.8 4.3-4.8 8-4.8 5.5 0 9.5 5 7.5 11C43 36.5 30 45 30 45z" fill="#D95770"/></svg>',
-  tease: '<svg viewBox="0 0 60 60" fill="none"><circle cx="30" cy="30" r="28" fill="#FFE8DA"/><circle cx="30" cy="30" r="18" fill="#FFD8A8" stroke="#D98B4E" stroke-width="2"/><circle cx="24" cy="26" r="2.2" fill="#3A2329"/><path d="M34 26c1.5-2 3.5-2 5 0" stroke="#3A2329" stroke-width="2.2" stroke-linecap="round"/><path d="M23 35c3 4 11 4 14 0" stroke="#3A2329" stroke-width="2.2" stroke-linecap="round"/></svg>',
-  star: '<svg viewBox="0 0 60 60" fill="none"><circle cx="30" cy="30" r="28" fill="#FFF0C7"/><path d="M30 13l4.8 10.6L46 25l-8.4 7.8 2.2 11.2L30 38.4 20.2 44l2.2-11.2L14 25l11.2-1.4z" fill="#FFD166" stroke="#C98617" stroke-width="2" stroke-linejoin="round"/></svg>'
+  heart: '<svg viewBox="0 0 60 60" fill="none"><circle cx="30" cy="30" r="28" fill="#FDF0F3"/><path d="M30 45s-13-8.5-15.5-15.5c-2-6 2-11 7.5-11 3.7 0 6.2 2 8 4.8 1.8-2.8 4.3-4.8 8-4.8 5.5 0 9.5 5 7.5 11C43 36.5 30 45 30 45z" fill="#C85A74"/></svg>',
+  tease: '<svg viewBox="0 0 60 60" fill="none"><circle cx="30" cy="30" r="28" fill="#F3EAE0"/><circle cx="30" cy="30" r="18" fill="#EBDCCF" stroke="#7C5642" stroke-width="2"/><circle cx="24" cy="26" r="2.2" fill="#3B2820"/><path d="M34 26c1.5-2 3.5-2 5 0" stroke="#3B2820" stroke-width="2.2" stroke-linecap="round"/><path d="M23 35c3 4 11 4 14 0" stroke="#3B2820" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  star: '<svg viewBox="0 0 60 60" fill="none"><circle cx="30" cy="30" r="28" fill="#F0F6FB"/><path d="M30 13l4.8 10.6L46 25l-8.4 7.8 2.2 11.2L30 38.4 20.2 44l2.2-11.2L14 25l11.2-1.4z" fill="#FFD166" stroke="#7C5642" stroke-width="2" stroke-linejoin="round"/></svg>'
 };
+
+const CARD_BLOOM_SVG =
+  '<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">' +
+  '<path d="M36 44c6-8 14-12 22-11-3 8-9 15-19 16" fill="#DCE9DF" stroke="#3F6B52" stroke-width="1.2" stroke-linecap="round"/>' +
+  '<circle cx="28" cy="26" r="8" fill="#F7D4DC"/>' +
+  '<circle cx="40" cy="28" r="7.5" fill="#FDF0F3"/>' +
+  '<circle cx="34" cy="18" r="7.5" fill="#F7D4DC"/>' +
+  '<circle cx="31" cy="36" r="7.5" fill="#F7D4DC"/>' +
+  '<circle cx="40" cy="37" r="6.5" fill="#E691A6" opacity="0.6"/>' +
+  '<circle cx="34" cy="28" r="4.2" fill="#E7C88B"/>' +
+  '<circle cx="17" cy="40" r="4.5" fill="#DDEBF6"/>' +
+  '<circle cx="17" cy="40" r="1.8" fill="#467299"/>' +
+  '</svg>';
 
 const msgDialog = document.getElementById('message-dialog');
 const msgExtra = document.getElementById('message-dialog-extra');
@@ -152,7 +204,14 @@ function showMessageModal({ title, text, buttonText = 'Oke!', icon = 'heart', ex
   document.getElementById('message-dialog-btn').textContent = buttonText;
   if (extraLink) {
     msgExtra.hidden = false;
-    msgExtra.innerHTML = `<a href="${extraLink}" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm">Open in Browser to Sign In</a>`;
+    msgExtra.innerHTML = '';
+    const a = document.createElement('a');
+    a.href = extraLink;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.className = 'btn btn-soft btn-sm';
+    a.textContent = 'Buka di Browser buat Masuk';
+    msgExtra.appendChild(a);
   } else {
     msgExtra.hidden = true;
     msgExtra.innerHTML = '';
@@ -164,8 +223,8 @@ function showMessageModal({ title, text, buttonText = 'Oke!', icon = 'heart', ex
 // =========================================================================
 // AUDIO BUTTONS + BACKGROUND YOUTUBE TRACK SWITCHER
 // =========================================================================
-document.getElementById('music-toggle-gate').addEventListener('click', () => MusicBox.toggle());
-document.getElementById('music-toggle-main').addEventListener('click', () => MusicBox.toggle());
+document.getElementById('music-toggle-gate')?.addEventListener('click', () => MusicBox.toggle());
+document.getElementById('music-toggle-main')?.addEventListener('click', () => MusicBox.toggle());
 document.getElementById('btn-soundtrack-play')?.addEventListener('click', () => MusicBox.toggle());
 
 document.querySelectorAll('.song-chip[data-yt-id]').forEach((chip) => {
@@ -174,7 +233,7 @@ document.querySelectorAll('.song-chip[data-yt-id]').forEach((chip) => {
   });
 });
 
-// Auto-start background song on Rossie's very first interaction (except recap admin page or explicit music toggle)
+// Auto-start background song on Rossie's very first interaction (except recap view or explicit music toggle)
 const startOnFirstTap = (e) => {
   if (new URLSearchParams(window.location.search).get('view') === 'rekap') return;
   if (e.target.closest?.('#music-toggle-gate, #music-toggle-main, #btn-soundtrack-play')) return;
@@ -183,24 +242,101 @@ const startOnFirstTap = (e) => {
 document.addEventListener('pointerdown', startOnFirstTap, { once: true });
 
 // =========================================================================
-// GATE INTERACTIVE FLOW
+// INTERACTIVE 5-TAB / SLIDE NAVIGATION
 // =========================================================================
+const TAB_ORDER = ['sec-wrapped', 'sec-memories', 'sec-quiz', 'sec-bucket', 'sec-letter'];
 const shell = document.getElementById('app-shell');
 const topBar = document.getElementById('top-bar');
 const bottomNav = document.getElementById('bottom-nav');
 const gateSection = document.getElementById('gate-section');
 const storyMain = document.getElementById('story-main');
 const recapSection = document.getElementById('recap-section');
+const navTabs = [...document.querySelectorAll('#bottom-nav [data-tab]')];
+const tabPanels = [...document.querySelectorAll('.chapter[data-tab-panel]')];
+let activeTab = 'sec-wrapped';
 
+function applyTabDOM(tabId, focusTab = false) {
+  let nextPanel = null;
+  for (const panel of tabPanels) {
+    const isMatch = panel.id === tabId || panel.dataset.tabPanel === tabId;
+    panel.hidden = !isMatch;
+    if (isMatch) nextPanel = panel;
+  }
+  document.body.dataset.chapter = tabId;
+  for (const btn of navTabs) {
+    const selected = btn.dataset.tab === tabId;
+    btn.setAttribute('aria-selected', selected ? 'true' : 'false');
+    btn.classList.toggle('is-active', selected);
+    if (selected && focusTab) btn.focus({ preventScroll: true });
+  }
+  window.scrollTo({ top: 0, behavior: 'auto' });
+  if (nextPanel) initTiltCards(nextPanel);
+  initScrollMotion();
+  return nextPanel;
+}
+
+function switchTab(tabId, { focusTab = false, withPetals = true } = {}) {
+  if (!TAB_ORDER.includes(tabId)) return;
+  if (tabId === activeTab && !storyMain.hidden) return;
+  const oldIdx = TAB_ORDER.indexOf(activeTab);
+  const newIdx = TAB_ORDER.indexOf(tabId);
+  const direction = newIdx >= oldIdx ? 'forward' : 'backward';
+  activeTab = tabId;
+  const nextPanel = tabPanels.find((p) => p.id === tabId || p.dataset.tabPanel === tabId) || document.getElementById(tabId);
+  runDirectionalTransition(
+    () => {
+      applyTabDOM(tabId, focusTab);
+    },
+    direction,
+    nextPanel,
+    withPetals
+  );
+}
+
+for (const btn of navTabs) {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+}
+
+bottomNav?.addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const idx = navTabs.indexOf(document.activeElement);
+  if (idx === -1) return;
+  e.preventDefault();
+  const nextIdx = (idx + (e.key === 'ArrowRight' ? 1 : -1) + navTabs.length) % navTabs.length;
+  switchTab(navTabs[nextIdx].dataset.tab, { focusTab: true });
+});
+
+storyMain?.addEventListener('click', (e) => {
+  const trigger = e.target.closest?.('[data-goto-tab]');
+  if (!trigger) return;
+  const targetTab = trigger.dataset.gotoTab;
+  if (targetTab) switchTab(targetTab);
+});
+
+// =========================================================================
+// GATE INTERACTIVE FLOW
+// =========================================================================
 const gateSteps = [...document.querySelectorAll('.gate-step')];
 const gateDots = [...document.querySelectorAll('.gate-dot')];
+let currentGateStep = 0;
 
 function goGate(stepIndex) {
-  gateSteps.forEach((el, i) => { el.hidden = i !== stepIndex; });
-  gateDots.forEach((dot, i) => {
-    dot.classList.toggle('is-active', i === stepIndex);
-    dot.classList.toggle('is-done', i < stepIndex);
-  });
+  const clamped = Math.max(0, Math.min(gateSteps.length - 1, stepIndex));
+  const direction = clamped >= currentGateStep ? 'forward' : 'backward';
+  const nextStepEl = gateSteps[clamped] || null;
+  currentGateStep = clamped;
+  runDirectionalTransition(
+    () => {
+      gateSteps.forEach((el, i) => { el.hidden = i !== clamped; });
+      gateDots.forEach((dot, i) => {
+        dot.classList.toggle('is-active', i === clamped);
+        dot.classList.toggle('is-done', i < clamped);
+      });
+    },
+    direction,
+    nextStepEl,
+    clamped > 0
+  );
 }
 
 document.getElementById('btn-gate-start').addEventListener('click', () => {
@@ -275,7 +411,7 @@ nggakTauBtn.addEventListener('click', () => {
     nggakTauBtn.classList.add('transformed-btn');
     distHint.textContent = 'Nah, sekarang tinggal klik jawabannya~';
   } else {
-    Confetti.burst(window.innerWidth / 2, window.innerHeight * 0.48, 22);
+    Confetti.bloomAt(window.innerWidth / 2, window.innerHeight * 0.48, 22);
     goGate(4);
   }
 });
@@ -287,7 +423,7 @@ pikirBtn.addEventListener('click', () => {
   pikirBtn.classList.add('is-gone');
   pikirBtn.setAttribute('aria-hidden', 'true');
   pikirBtn.tabIndex = -1;
-  dealHint.textContent = 'Ups, tombol itu otomatis hilang dari sistem.';
+  dealHint.textContent = 'Hehe tombolnya aku umpetin dulu ya.';
 });
 
 document.getElementById('btn-deal').addEventListener('click', () => {
@@ -297,15 +433,22 @@ document.getElementById('btn-deal').addEventListener('click', () => {
 
 // Unlock main story
 document.getElementById('btn-enter-main').addEventListener('click', () => {
-  gateSection.hidden = true;
-  shell.classList.remove('gate-mode');
-  topBar.hidden = false;
-  storyMain.hidden = false;
-  bottomNav.hidden = false;
-  window.scrollTo({ top: 0, behavior: 'auto' });
-  Confetti.burst(window.innerWidth / 2, window.innerHeight * 0.35, 30);
-  initTiltCards(storyMain);
-  initScrollMotion();
+  const firstPanel = tabPanels.find((p) => p.id === 'sec-wrapped') || document.getElementById('sec-wrapped');
+  activeTab = 'sec-wrapped';
+  runDirectionalTransition(
+    () => {
+      gateSection.hidden = true;
+      shell.classList.remove('gate-mode');
+      topBar.hidden = false;
+      storyMain.hidden = false;
+      bottomNav.hidden = false;
+      applyTabDOM('sec-wrapped', false);
+    },
+    'forward',
+    firstPanel,
+    true
+  );
+  Confetti.bloomAt(window.innerWidth / 2, window.innerHeight * 0.35, 24);
 });
 
 document.getElementById('btn-replay-gate').addEventListener('click', () => {
@@ -320,26 +463,138 @@ document.getElementById('btn-replay-gate').addEventListener('click', () => {
   markBtn.style.left = '';
   markBtn.style.top = '';
   dodgeHint.textContent = '';
+  activeTab = 'sec-wrapped';
+  for (const panel of tabPanels) {
+    panel.hidden = panel.id !== 'sec-wrapped' && panel.dataset.tabPanel !== 'sec-wrapped';
+  }
+  for (const btn of navTabs) {
+    const selected = btn.dataset.tab === 'sec-wrapped';
+    btn.setAttribute('aria-selected', selected ? 'true' : 'false');
+    btn.classList.toggle('is-active', selected);
+  }
+  delete document.body.dataset.chapter;
   topBar.hidden = true;
   storyMain.hidden = true;
   bottomNav.hidden = true;
   gateSection.hidden = false;
   shell.classList.add('gate-mode');
-  goGate(0);
+  currentGateStep = 0;
+  gateSteps.forEach((el, i) => { el.hidden = i !== 0; });
+  gateDots.forEach((dot, i) => {
+    dot.classList.toggle('is-active', i === 0);
+    dot.classList.toggle('is-done', false);
+  });
   window.scrollTo({ top: 0, behavior: 'auto' });
 });
 
 // =========================================================================
-// LAYER 1B: SCRAPBOOK 3D FLIP POLAROIDS + LIVE PHOTO + LIGHTBOX
+// 9-OPTION FOOD PICKER ("Pilih Jajan Kencan Berikutnya")
+// =========================================================================
+const foodGrid = document.getElementById('food-grid');
+const foodCommentBox = document.getElementById('food-comment-box');
+const foodSummaryEl = document.getElementById('food-selected-summary');
+let hasFoodRenderedOnce = false;
+
+function updateFoodSummary(lastFood = null, wasAdded = false) {
+  const picked = sanitizeFoodIds(localStats.nextDateFoods);
+  if (foodSummaryEl) {
+    if (picked.length === 0) {
+      foodSummaryEl.textContent = 'Belum pilih nih — tap makanan yang paling pengen kamu makan bareng!';
+    } else {
+      const names = picked.map((id) => FOOD_BY_ID.get(id)?.name).filter(Boolean);
+      foodSummaryEl.textContent = `Pilihan kencan kita berikutnya: ${names.join(', ')}`;
+    }
+  }
+  if (foodCommentBox) {
+    if (lastFood) {
+      if (wasAdded) {
+        foodCommentBox.textContent = lastFood.note;
+        foodCommentBox.classList.add('has-note');
+      } else if (picked.length > 0) {
+        foodCommentBox.textContent = `Oke, ${lastFood.name} di-skip dulu ya. Mau ganti yang lain?`;
+        foodCommentBox.classList.add('has-note');
+      } else {
+        foodCommentBox.textContent = 'Sip, pilih lagi aja kapan pun kamu lagi ngidam sesuatu ya!';
+        foodCommentBox.classList.remove('has-note');
+      }
+    } else if (picked.length > 0) {
+      const latest = FOOD_BY_ID.get(picked[picked.length - 1]);
+      if (latest) {
+        foodCommentBox.textContent = latest.note;
+        foodCommentBox.classList.add('has-note');
+      }
+    } else if (!hasFoodRenderedOnce && foodCommentBox.textContent.trim() === '') {
+      foodCommentBox.textContent = 'Tap jajan favorit kamu — nanti otomatis aku catat buat rencana kencan kita!';
+    }
+  }
+}
+
+function renderFoods() {
+  if (!foodGrid) return;
+  const pickedSet = new Set(sanitizeFoodIds(localStats.nextDateFoods));
+  foodGrid.innerHTML = '';
+
+  FOOD_OPTIONS.forEach((food) => {
+    const isSelected = pickedSet.has(food.id);
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'food-tile' + (isSelected ? ' is-selected' : '');
+    tile.dataset.foodId = food.id;
+    tile.dataset.color = food.color;
+    tile.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+
+    const icon = document.createElement('span');
+    icon.className = 'food-tile-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = food.svg;
+
+    const name = document.createElement('span');
+    name.className = 'food-tile-name';
+    name.textContent = food.name;
+
+    const tag = document.createElement('span');
+    tag.className = 'food-tile-tag';
+    tag.textContent = food.tag;
+
+    tile.append(icon, name, tag);
+
+    tile.addEventListener('click', () => {
+      const current = sanitizeFoodIds(localStats.nextDateFoods);
+      const exists = current.includes(food.id);
+      const nextList = exists
+        ? current.filter((id) => id !== food.id)
+        : [...current, food.id];
+      persistStats({ nextDateFoods: nextList });
+
+      const nowSelected = !exists;
+      tile.classList.toggle('is-selected', nowSelected);
+      tile.setAttribute('aria-pressed', nowSelected ? 'true' : 'false');
+      updateFoodSummary(food, nowSelected);
+
+      const rect = tile.getBoundingClientRect();
+      Confetti.bloomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, 14);
+    });
+
+    foodGrid.appendChild(tile);
+  });
+
+  updateFoodSummary(null, false);
+  hasFoodRenderedOnce = true;
+}
+
+renderFoods();
+
+// =========================================================================
+// SCRAPBOOK 3D FLIP POLAROIDS + LIVE PHOTO + ZOOM-MORPH 3D LIGHTBOX
 // =========================================================================
 const timelineEl = document.getElementById('timeline-list');
-const lightboxDialog = document.getElementById('lightbox-dialog');
+const lightboxCounter = document.getElementById('lightbox-counter');
+const lightboxPrevBtn = document.getElementById('lightbox-prev');
+const lightboxNextBtn = document.getElementById('lightbox-next');
 const lightboxMedia = document.getElementById('lightbox-media');
 const lightboxTitle = document.getElementById('lightbox-title');
 const lightboxCaption = document.getElementById('lightbox-caption');
 const lightboxLiveBtn = document.getElementById('lightbox-live-btn');
-let activeLightboxMem = null;
-let lightboxShowingVid = false;
 
 function renderMemories() {
   timelineEl.innerHTML = '';
@@ -367,6 +622,7 @@ function renderMemories() {
 
     const frame = document.createElement('div');
     frame.className = 'media-frame' + (m.portrait ? ' is-portrait' : '');
+    frame.dataset.memIndex = String(idx);
 
     const img = document.createElement('img');
     img.src = m.img;
@@ -417,7 +673,7 @@ function renderMemories() {
     openBtn.type = 'button';
     openBtn.className = 'media-open-btn';
     openBtn.setAttribute('aria-label', `Perbesar foto ${m.title}`);
-    openBtn.addEventListener('click', () => openLightbox(m));
+    openBtn.addEventListener('click', () => openLightbox(idx, frame));
     frame.appendChild(openBtn);
     front.appendChild(frame);
 
@@ -430,7 +686,7 @@ function renderMemories() {
     const flipBtn = document.createElement('button');
     flipBtn.type = 'button';
     flipBtn.className = 'flip-trigger';
-    flipBtn.setAttribute('aria-label', `Balik foto ${m.title} untuk membaca catatan belakang`);
+    flipBtn.setAttribute('aria-label', `Balik foto ${m.title} buat baca catatan kecil di belakangnya`);
     flipBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0115-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 01-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg><span>Balik Foto</span>';
     flipBtn.addEventListener('click', () => {
       if (video && !video.paused) video.pause();
@@ -451,19 +707,35 @@ function renderMemories() {
     p.textContent = m.caption;
     front.appendChild(p);
 
-    // --- BACK FACE (3D Secret Note) ---
+    // --- BACK FACE (3D Secret Note + Corner Floral Bloom) ---
     const back = document.createElement('div');
     back.className = 'polaroid-face polaroid-back';
-    back.innerHTML = `
-      <div>
-        <span class="polaroid-back-tag">✦ ${m.backTag}</span>
-        <h3 class="polaroid-title">${m.title}</h3>
-        <p class="polaroid-back-note">“${m.backNote}”</p>
-      </div>
-      <div class="polaroid-back-footer">
-        <span class="polaroid-date">${m.date}</span>
-      </div>
-    `;
+
+    const bloom = document.createElement('span');
+    bloom.className = 'card-bloom';
+    bloom.setAttribute('aria-hidden', 'true');
+    bloom.innerHTML = CARD_BLOOM_SVG;
+
+    const backContent = document.createElement('div');
+    const backTagEl = document.createElement('span');
+    backTagEl.className = 'polaroid-back-tag';
+    backTagEl.textContent = `✦ ${m.backTag}`;
+
+    const backTitle = document.createElement('h3');
+    backTitle.className = 'polaroid-title';
+    backTitle.textContent = m.title;
+
+    const backNote = document.createElement('p');
+    backNote.className = 'polaroid-back-note';
+    backNote.textContent = `“${m.backNote}”`;
+    backContent.append(backTagEl, backTitle, backNote);
+
+    const backFooter = document.createElement('div');
+    backFooter.className = 'polaroid-back-footer';
+    const backDate = document.createElement('span');
+    backDate.className = 'polaroid-date';
+    backDate.textContent = m.date;
+
     const unflipBtn = document.createElement('button');
     unflipBtn.type = 'button';
     unflipBtn.className = 'flip-trigger';
@@ -471,7 +743,9 @@ function renderMemories() {
     unflipBtn.addEventListener('click', () => {
       flipWrap.classList.remove('is-flipped');
     });
-    back.querySelector('.polaroid-back-footer').appendChild(unflipBtn);
+    backFooter.append(backDate, unflipBtn);
+
+    back.append(bloom, backContent, backFooter);
 
     inner.append(front, back);
     flipWrap.appendChild(inner);
@@ -479,12 +753,22 @@ function renderMemories() {
   });
 }
 
-function renderLightboxMedia() {
+let slideAnimTimer = null;
+function renderLightboxMedia(slideDir = null) {
+  const m = MEMORIES[activeLightboxIdx];
   lightboxMedia.innerHTML = '';
-  if (!activeLightboxMem) return;
-  if (lightboxShowingVid && activeLightboxMem.vid) {
+  if (!m) return;
+
+  if (lightboxCounter) {
+    lightboxCounter.textContent = `${activeLightboxIdx + 1} / ${MEMORIES.length}`;
+  }
+  lightboxTitle.textContent = m.title;
+  lightboxCaption.textContent = m.caption;
+  lightboxLiveBtn.hidden = !m.vid;
+
+  if (lightboxShowingVid && m.vid) {
     const v = document.createElement('video');
-    v.src = activeLightboxMem.vid;
+    v.src = m.vid;
     v.controls = true;
     v.autoplay = true;
     v.loop = true;
@@ -495,29 +779,97 @@ function renderLightboxMedia() {
     lightboxLiveBtn.textContent = 'Lihat Foto';
   } else {
     const im = document.createElement('img');
-    im.src = activeLightboxMem.img;
-    im.alt = activeLightboxMem.title;
+    im.src = m.img;
+    im.alt = m.title;
     lightboxMedia.appendChild(im);
     lightboxLiveBtn.textContent = 'Putar Live Photo';
   }
+
+  if (slideDir === 'next' || slideDir === 'prev') {
+    const cls = slideDir === 'next' ? 'lightbox-slide-next' : 'lightbox-slide-prev';
+    lightboxMedia.classList.remove('lightbox-slide-next', 'lightbox-slide-prev');
+    void lightboxMedia.offsetWidth;
+    lightboxMedia.classList.add(cls);
+    clearTimeout(slideAnimTimer);
+    slideAnimTimer = setTimeout(() => {
+      lightboxMedia.classList.remove('lightbox-slide-next', 'lightbox-slide-prev');
+    }, 360);
+  }
 }
 
-function openLightbox(m) {
-  activeLightboxMem = m;
+function openLightbox(idx, sourceEl = null) {
+  if (MEMORIES.length === 0) return;
+  activeLightboxIdx = ((idx % MEMORIES.length) + MEMORIES.length) % MEMORIES.length;
+  activeSourceEl = sourceEl || timelineEl.querySelector(`.media-frame[data-mem-index="${activeLightboxIdx}"]`);
   lightboxShowingVid = false;
-  lightboxTitle.textContent = m.title;
-  lightboxCaption.textContent = m.caption;
-  lightboxLiveBtn.hidden = !m.vid;
-  renderLightboxMedia();
-  lightboxDialog.showModal();
+  lightboxClosing = false;
+  renderLightboxMedia(null);
+  animateLightboxOpen(lightboxDialog, activeSourceEl?.getBoundingClientRect?.() || null);
 }
+
+function navigateLightbox(delta) {
+  if (!lightboxDialog.open || MEMORIES.length === 0) return;
+  activeLightboxIdx = (activeLightboxIdx + delta + MEMORIES.length) % MEMORIES.length;
+  lightboxShowingVid = false;
+  activeSourceEl = timelineEl.querySelector(`.media-frame[data-mem-index="${activeLightboxIdx}"]`) || activeSourceEl;
+  renderLightboxMedia(delta >= 0 ? 'next' : 'prev');
+}
+
+lightboxPrevBtn?.addEventListener('click', () => navigateLightbox(-1));
+lightboxNextBtn?.addEventListener('click', () => navigateLightbox(1));
 
 lightboxLiveBtn.addEventListener('click', () => {
   lightboxShowingVid = !lightboxShowingVid;
-  renderLightboxMedia();
+  renderLightboxMedia(null);
 });
-document.getElementById('lightbox-close-btn').addEventListener('click', () => closeTopLayer(lightboxDialog));
-lightboxDialog.addEventListener('close', () => { lightboxMedia.innerHTML = ''; });
+
+document.getElementById('lightbox-close-btn').addEventListener('click', () => {
+  requestCloseDialog(lightboxDialog);
+});
+
+document.addEventListener('keydown', (e) => {
+  if (!lightboxDialog.open) return;
+  if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    navigateLightbox(-1);
+  } else if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    navigateLightbox(1);
+  }
+});
+
+let swipeStartX = 0;
+let swipeStartY = 0;
+let swipeActive = false;
+
+lightboxMedia.addEventListener('pointerdown', (e) => {
+  if (e.target.closest?.('video')) return;
+  swipeActive = true;
+  swipeStartX = e.clientX;
+  swipeStartY = e.clientY;
+});
+
+lightboxMedia.addEventListener('pointerup', (e) => {
+  if (!swipeActive) return;
+  swipeActive = false;
+  const dx = e.clientX - swipeStartX;
+  const dy = e.clientY - swipeStartY;
+  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+    navigateLightbox(dx < 0 ? 1 : -1);
+  }
+});
+
+lightboxMedia.addEventListener('pointercancel', () => {
+  swipeActive = false;
+});
+
+lightboxDialog.addEventListener('close', () => {
+  clearTimeout(slideAnimTimer);
+  lightboxClosing = false;
+  lightboxMedia.classList.remove('lightbox-slide-next', 'lightbox-slide-prev');
+  lightboxMedia.innerHTML = '';
+  lightboxDialog.classList.remove('is-bloomed');
+});
 
 renderMemories();
 
@@ -562,7 +914,12 @@ function renderQuiz() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'quiz-opt';
-    btn.innerHTML = `<span class="quiz-opt-key">${LETTERS[i]}</span><span>${optText}</span>`;
+    const key = document.createElement('span');
+    key.className = 'quiz-opt-key';
+    key.textContent = LETTERS[i];
+    const lbl = document.createElement('span');
+    lbl.textContent = optText;
+    btn.append(key, lbl);
     btn.addEventListener('click', () => handleQuizAnswer(btn, i, q));
     quizOptions.appendChild(btn);
   });
@@ -577,7 +934,8 @@ function handleQuizAnswer(btn, choiceIdx, q) {
     quizScoreBadge.textContent = `Skor: ${quizScore}/${QUIZ.length}`;
     quizBarFill.style.inlineSize = `${((quizIdx + 1) / QUIZ.length) * 100}%`;
     btn.classList.add('is-right');
-    Confetti.burst(window.innerWidth / 2, window.innerHeight * 0.45, 28);
+    const r = btn.getBoundingClientRect();
+    Confetti.bloomAt(r.left + r.width / 2, r.top + r.height / 2, 22);
     showMessageModal({
       title: 'Jawaban Benar!',
       text: q.popup,
@@ -604,7 +962,7 @@ document.getElementById('btn-quiz-retry').addEventListener('click', () => {
 renderQuiz();
 
 // =========================================================================
-// BUCKET LIST 2027 (Local + Firestore Real-Time Sync)
+// BUCKET LIST 2027 (Local + Real-Time Sync Bareng)
 // =========================================================================
 const bucketListEl = document.getElementById('bucket-list');
 const bucketCountEl = document.getElementById('bucket-count');
@@ -632,7 +990,10 @@ function renderBucket() {
       const nextDone = cb.checked;
       item.done = nextDone;
       saveJSON(STORAGE_BUCKET_KEY, bucketItems);
-      if (nextDone) Confetti.burst(window.innerWidth / 2, window.innerHeight * 0.55, 18);
+      if (nextDone) {
+        const r = cb.getBoundingClientRect();
+        Confetti.bloomAt(r.left + r.width / 2 || window.innerWidth / 2, r.top + r.height / 2 || window.innerHeight * 0.55, 16);
+      }
       if (cloudMode && item.docId) {
         try {
           await toggleCloudBucketItem(item, nextDone);
@@ -691,7 +1052,7 @@ function renderBucket() {
   bucketCountEl.textContent = `${doneCount} / ${bucketItems.length}`;
   bucketSummaryEl.textContent =
     doneCount === bucketItems.length && bucketItems.length > 0
-      ? 'Semua target 2027 tercapai bareng! Hebat!'
+      ? 'Semua rencana 2027 udah kecentang bareng! Keren banget!'
       : doneCount > 0
         ? `${doneCount} harapan udah dicentang, gas lanjut lagi!`
         : 'Ayo wujudkan satu per satu bareng di 2027!';
@@ -722,7 +1083,7 @@ document.getElementById('bucket-form').addEventListener('submit', async (e) => {
   }
   titleInput.value = '';
   descInput.value = '';
-  Confetti.burst(window.innerWidth / 2, window.innerHeight * 0.65, 20);
+  Confetti.bloomAt(window.innerWidth / 2, window.innerHeight * 0.65, 18);
 });
 
 syncBtn.addEventListener('click', async () => {
@@ -731,14 +1092,14 @@ syncBtn.addEventListener('click', async () => {
     return;
   }
   syncBtn.disabled = true;
-  syncBtn.textContent = 'Menghubungkan...';
+  syncBtn.textContent = 'Bentar ya...';
   const res = await signInWithGoogle();
   syncBtn.disabled = false;
   if (res?.redirected) return;
   if (!res?.ok) {
-    syncBtn.textContent = 'Sinkronkan';
+    syncBtn.textContent = 'Simpan Bareng';
     showMessageModal({
-      title: 'Belum Tersambung ke Cloud',
+      title: 'Belum Nyambung Nih',
       text: res?.message || 'Coba lagi sebentar ya.',
       icon: 'tease',
       extraLink: res?.needsStandalone ? res.standaloneUrl : null
@@ -811,7 +1172,7 @@ function renderSentReplies(list) {
     const tag = document.createElement('span');
     tag.textContent = `${r.authorName || 'Rossie'} • ${moodLabel(r.mood)}`;
     const badge = document.createElement('span');
-    badge.textContent = r.synced === false ? 'Tersimpan Lokal' : 'Terkirim ✓';
+    badge.textContent = r.synced === false ? 'Di HP ini dulu' : 'Terkirim ✓';
     meta.append(tag, badge);
 
     const msg = document.createElement('p');
@@ -836,7 +1197,7 @@ document.getElementById('reply-form').addEventListener('submit', async (e) => {
 
   // Deferred 1-tap Google Sign-In on Save so Rossie never hits a login wall on entry
   if (!getCurrentUser()) {
-    sendBtn.textContent = 'Menghubungkan Google...';
+    sendBtn.textContent = 'Buka Google bentar...';
     const res = await signInWithGoogle();
     if (res?.redirected) return;
     if (!res?.ok) {
@@ -854,10 +1215,10 @@ document.getElementById('reply-form').addEventListener('submit', async (e) => {
       sendBtn.textContent = 'Kirim Balasan Surat';
       replyFeedback.hidden = false;
       replyFeedback.className = 'reply-feedback is-warn';
-      replyFeedback.textContent = 'Balasan disimpan di HP ini. Masuk Google kapan saja kalau mau kirim ke HP aku.';
+      replyFeedback.textContent = 'Balasannya kesimpen di HP ini dulu. Masuk Google kapan aja kalau mau dikirim ke HP aku.';
       showMessageModal({
-        title: 'Disimpan Sementara di HP',
-        text: res?.message || 'Masuk dengan Google agar balasan langsung terkirim ke HP aku.',
+        title: 'Kesimpen Dulu di HP',
+        text: res?.message || 'Masuk Google sekali biar balasannya langsung nyampe ke HP aku ya.',
         icon: 'heart',
         extraLink: res?.needsStandalone ? res.standaloneUrl : null
       });
@@ -868,41 +1229,21 @@ document.getElementById('reply-form').addEventListener('submit', async (e) => {
   sendBtn.textContent = 'Mengirim...';
   try {
     await sendCloudLetterReply({ message: text, mood: selectedMood });
-    await syncGiftSession(localStats).catch(() => {});
+    await syncGiftSession(localStats, { allowEmptyFoods: false }).catch(() => {});
     textarea.value = '';
     replyFeedback.hidden = false;
     replyFeedback.className = 'reply-feedback';
     replyFeedback.textContent = 'Yeay! Balasan surat kamu udah terkirim & tersimpan buat aku baca.';
     Confetti.fireworks();
-  } catch (err) {
+  } catch {
     replyFeedback.hidden = false;
     replyFeedback.className = 'reply-feedback is-warn';
-    replyFeedback.textContent = 'Gagal mengirim ke Cloud, silakan coba sekali lagi ya.';
+    replyFeedback.textContent = 'Belum terkirim nih, coba pencet kirim sekali lagi ya.';
   } finally {
     sendBtn.disabled = false;
     sendBtn.textContent = 'Kirim Balasan Surat';
   }
 });
-
-// =========================================================================
-// ACTIVE BOTTOM NAV HIGHLIGHT ON SCROLL
-// =========================================================================
-const navLinks = [...document.querySelectorAll('.nav-pill')];
-const chapters = [...document.querySelectorAll('.chapter')];
-if ('IntersectionObserver' in window) {
-  const obs = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          const id = entry.target.id;
-          navLinks.forEach((a) => a.classList.toggle('is-active', a.dataset.nav === id));
-        }
-      }
-    },
-    { rootMargin: '-32% 0px -55% 0px', threshold: 0.05 }
-  );
-  chapters.forEach((ch) => obs.observe(ch));
-}
 
 // =========================================================================
 // OWNER RECAP VIEW (?view=rekap)
@@ -922,14 +1263,20 @@ function renderAdminRecap(sessions, bucket, replies) {
   let maxMarkLee = 0;
   let maxQuiz = 0;
   let letterOpenText = 'Belum';
+  const pickedFoodIds = new Set();
 
   for (const s of sessions) {
     if ((s.markLeeAttempts || 0) > maxMarkLee) maxMarkLee = s.markLeeAttempts;
     if ((s.quizScore || 0) > maxQuiz) maxQuiz = s.quizScore;
     if (s.letterOpened) {
-      letterOpenText = s.letterOpenedAt
-        ? new Date(s.letterOpenedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })
-        : 'Sudah ✓';
+      const parsed = s.letterOpenedAt ? new Date(s.letterOpenedAt) : null;
+      letterOpenText =
+        parsed && Number.isFinite(parsed.getTime())
+          ? parsed.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })
+          : 'Sudah ✓';
+    }
+    for (const id of sanitizeFoodIds(s.nextDateFoods)) {
+      pickedFoodIds.add(id);
     }
   }
 
@@ -939,6 +1286,27 @@ function renderAdminRecap(sessions, bucket, replies) {
 
   const doneCnt = bucket.filter((b) => b.done).length;
   document.getElementById('recap-bucket-ratio').textContent = `${doneCnt}/${bucket.length}`;
+
+  const foodsEl = document.getElementById('recap-foods');
+  if (foodsEl) {
+    foodsEl.innerHTML = '';
+    if (pickedFoodIds.size === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'stat-note';
+      empty.textContent = 'Belum ada jajan yang dipilih nih.';
+      foodsEl.appendChild(empty);
+    } else {
+      for (const id of pickedFoodIds) {
+        const food = FOOD_BY_ID.get(id);
+        if (!food) continue;
+        const chip = document.createElement('span');
+        chip.className = 'recap-food-chip';
+        chip.dataset.color = food.color;
+        chip.textContent = `✓ ${food.name}`;
+        foodsEl.appendChild(chip);
+      }
+    }
+  }
 
   const rList = document.getElementById('recap-replies');
   if (replies.length === 0) {
@@ -968,7 +1336,7 @@ function renderAdminRecap(sessions, bucket, replies) {
   const bList = document.getElementById('recap-bucket-list');
   bList.innerHTML = '';
   if (bucket.length === 0) {
-    bList.innerHTML = '<li class="stat-note">Belum ada Bucket List tersinkron ke Cloud.</li>';
+    bList.innerHTML = '<li class="stat-note">Belum ada rencana bareng yang masuk nih.</li>';
   } else {
     for (const b of bucket) {
       const li = document.createElement('li');
@@ -1018,7 +1386,7 @@ async function onAuthUpdated(user) {
     const errEl = document.getElementById('recap-error');
 
     if (!user) {
-      statusEl.innerHTML = 'Masuk dengan akun Google kamu (<strong>febrianto142004@gmail.com</strong>) untuk melihat balasan surat, Bucket List tersinkron, dan statistik lucu.';
+      statusEl.innerHTML = 'Masuk pakai akun Google kamu (<strong>febrianto142004@gmail.com</strong>) buat lihat balasan surat, pilihan jajan, sama rencana bareng.';
       inBtn.hidden = false;
       outBtn.hidden = true;
       contentEl.hidden = true;
@@ -1028,12 +1396,12 @@ async function onAuthUpdated(user) {
     inBtn.hidden = true;
     outBtn.hidden = false;
     if (!isAdminUser(user)) {
-      statusEl.textContent = `Masuk sebagai ${user.email || 'pengguna'}. Panel Rekap hanya bisa diakses oleh akun admin pembuat hadiah.`;
+      statusEl.textContent = `Lagi masuk sebagai ${user.email || 'kamu'}. Catatan ini cuma bisa dibuka sama aku ya.`;
       contentEl.hidden = true;
       return;
     }
 
-    statusEl.textContent = `Tersambung sebagai Admin (${user.email}) — Sinkronisasi Real-Time Aktif ✓`;
+    statusEl.textContent = `Udah masuk (${user.email}) — catatan langsung ke-update ✓`;
     contentEl.hidden = false;
     let latestSessions = [];
     let latestBucket = [];
@@ -1054,20 +1422,41 @@ async function onAuthUpdated(user) {
   if (user) {
     cloudMode = true;
     syncBar.classList.add('is-synced');
-    syncInfo.textContent = `Tersinkron real-time ke Cloud (${user.displayName || 'Rossie'}) ✓`;
+    syncInfo.textContent = 'Udah nyambung bareng sama HP aku ✓';
     syncBtn.textContent = 'Keluar';
 
-    await syncGiftSession(localStats).catch(() => {});
+    const remoteSession = await fetchGiftSession();
+    if (
+      remoteSession &&
+      Array.isArray(remoteSession.nextDateFoods) &&
+      sanitizeFoodIds(localStats.nextDateFoods).length === 0
+    ) {
+      const mergedFoods = sanitizeFoodIds(remoteSession.nextDateFoods);
+      if (mergedFoods.length > 0) {
+        localStats = { ...localStats, nextDateFoods: mergedFoods };
+        saveJSON(STORAGE_STATS_KEY, localStats);
+        renderFoods();
+      }
+    }
+
+    await syncGiftSession(localStats, { allowEmptyFoods: false }).catch(() => {});
     await migrateBucketItemsToCloud(bucketItems).catch(() => {});
 
-    // Migrate any offline local replies once
+    // Migrate any offline local replies once, retaining entries that fail to upload
     const unsynced = localReplies.filter((r) => r.synced === false);
     if (unsynced.length > 0) {
+      const remaining = localReplies.filter((r) => r.synced !== false);
       for (const r of unsynced) {
-        await sendCloudLetterReply({ message: r.message, mood: r.mood }).catch(() => {});
+        try {
+          const id = await sendCloudLetterReply({ message: r.message, mood: r.mood });
+          if (!id) remaining.push(r);
+        } catch {
+          remaining.push(r);
+        }
       }
-      localReplies = [];
-      saveJSON(STORAGE_REPLIES_KEY, []);
+      localReplies = remaining;
+      saveJSON(STORAGE_REPLIES_KEY, localReplies);
+      if (localReplies.length > 0) renderSentReplies(localReplies);
     }
 
     unsubBucket = subscribeUserBucket(
@@ -1090,10 +1479,11 @@ async function onAuthUpdated(user) {
   } else {
     cloudMode = false;
     syncBar.classList.remove('is-synced');
-    syncInfo.textContent = 'Tersimpan di HP ini. Masuk Google (1 tap) biar langsung sinkron ke HP aku juga!';
-    syncBtn.textContent = 'Sinkronkan';
+    syncInfo.textContent = 'Masih tersimpan di HP ini dulu. Masuk Google sekali biar langsung nyambung ke HP aku juga!';
+    syncBtn.textContent = 'Simpan Bareng';
   }
 }
 
 initTiltCards(document);
+initScrollMotion();
 initFirebase(onAuthUpdated);

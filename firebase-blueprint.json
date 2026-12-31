@@ -36,6 +36,15 @@
           "description": "ISO timestamp string when the letter envelope was first opened (empty if unopened).",
           "maxLength": 40
         },
+        "nextDateFoods": {
+          "type": "array",
+          "description": "Deduplicated list of Rossie's picked foods for the next date (max 9 allowed IDs).",
+          "items": {
+            "type": "string",
+            "enum": ["sushi", "selat-solo", "dark-choco", "kopi-matcha", "dimsum", "ramen", "gelato", "momotato", "soto"]
+          },
+          "maxItems": 9
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -55,6 +64,7 @@
         "quizCompleted",
         "letterOpened",
         "letterOpenedAt",
+        "nextDateFoods",
         "createdAt",
         "updatedAt"
       ]
