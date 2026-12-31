@@ -1,0 +1,182 @@
+{
+  "entities": {
+    "GiftSession": {
+      "title": "Gift Session",
+      "description": "Per-user interactive progress and funny stats from Rossie's New Year 2027 gift website.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the session owner.",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in the owner recap panel.",
+          "maxLength": 80
+        },
+        "markLeeAttempts": {
+          "type": "integer",
+          "description": "Number of times the dodging Mark Lee button was attempted (0..999)."
+        },
+        "quizScore": {
+          "type": "integer",
+          "description": "Quiz score achieved out of 5."
+        },
+        "quizCompleted": {
+          "type": "boolean",
+          "description": "Whether all 5 quiz questions have been completed."
+        },
+        "letterOpened": {
+          "type": "boolean",
+          "description": "Whether the 3D New Year letter envelope has been opened."
+        },
+        "letterOpenedAt": {
+          "type": "string",
+          "description": "ISO timestamp string when the letter envelope was first opened (empty if unopened).",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when session was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when session was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "markLeeAttempts",
+        "quizScore",
+        "quizCompleted",
+        "letterOpened",
+        "letterOpenedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BucketItem": {
+      "title": "Bucket List Item 2027",
+      "description": "A shared 2027 dream/plan item that can be checked off or added.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the item owner.",
+          "maxLength": 128
+        },
+        "itemKey": {
+          "type": "string",
+          "description": "Stable client key (b1..b5 for defaults or c_<ts> for custom).",
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "description": "Bucket list item title.",
+          "maxLength": 100
+        },
+        "desc": {
+          "type": "string",
+          "description": "Optional short plan note.",
+          "maxLength": 240
+        },
+        "status": {
+          "type": "string",
+          "description": "Status chip label.",
+          "maxLength": 40
+        },
+        "done": {
+          "type": "boolean",
+          "description": "Whether the plan is checked off."
+        },
+        "isCustom": {
+          "type": "boolean",
+          "description": "Whether added by Rossie as a custom item."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Display ordering index (0..1000)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when item was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when item was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "itemKey",
+        "title",
+        "desc",
+        "status",
+        "done",
+        "isCustom",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LetterReply": {
+      "title": "New Year Letter Reply",
+      "description": "A reply message sent by Rossie after opening the 2027 New Year letter.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the reply sender.",
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display name of the sender.",
+          "maxLength": 80
+        },
+        "message": {
+          "type": "string",
+          "description": "Reply text written for the New Year letter.",
+          "maxLength": 2000
+        },
+        "mood": {
+          "type": "string",
+          "description": "Selected mood tag (terharu, senyum, kangen, semangat).",
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when reply was created."
+        }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "message",
+        "mood",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/gift_sessions/{userId}": {
+      "schema": "GiftSession",
+      "description": "Per-user session stats (Mark Lee attempts, quiz score, letter open timestamp)."
+    },
+    "/bucket_items/{itemId}": {
+      "schema": "BucketItem",
+      "description": "User-owned 2027 Bucket List items readable by owner and gift admin."
+    },
+    "/letter_replies/{replyId}": {
+      "schema": "LetterReply",
+      "description": "Immutable New Year letter replies readable by author and gift admin."
+    }
+  }
+}

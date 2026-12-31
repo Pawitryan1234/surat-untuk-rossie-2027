@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Hadiah Tahun Baru 2027 spesial untuk Mellysa Dwi Rossita (Rossie) — perjalanan, kenangan 3D, kuis kecil, bucket list tersinkron, dan surat hangat.">
+  <meta name="theme-color" content="#FFF4EF">
+  <title>Untuk Rossie • 2026 → 2027</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fredoka:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Layer 2A: Soft pastel ambient parallax shapes -->
+  <div class="ambient-layer" id="ambient-layer" aria-hidden="true">
+    <svg class="ambient-dot" data-parallax="0.06" style="top:8%;left:7%;width:22px;--dur:10s;--dx:12px;--dy:-18px;--rot:18deg" viewBox="0 0 24 24"><path fill="#F6B2C1" d="M12 21s-7-4.5-9.5-8.5C.5 9 2.5 5 6.3 5c2.2 0 3.7 1.2 4.7 2.6C12 6.2 13.5 5 15.7 5 19.5 5 21.5 9 19.5 12.5 17 16.5 12 21 12 21z"/></svg>
+    <svg class="ambient-dot" data-parallax="0.11" style="top:18%;right:9%;width:18px;--dur:13s;--delay:1s;--dx:-10px;--dy:-20px;--rot:-14deg" viewBox="0 0 24 24"><path fill="#F9C69F" d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/></svg>
+    <svg class="ambient-dot" data-parallax="0.04" style="top:46%;left:4%;width:16px;--dur:12s;--delay:2s;--dx:14px;--dy:-14px;--rot:20deg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#FFDFA3"/></svg>
+    <svg class="ambient-dot" data-parallax="0.09" style="top:64%;right:7%;width:24px;--dur:14s;--delay:0.5s;--dx:-14px;--dy:-24px;--rot:-18deg" viewBox="0 0 24 24"><path fill="#F7C3CE" d="M12 21s-7-4.5-9.5-8.5C.5 9 2.5 5 6.3 5c2.2 0 3.7 1.2 4.7 2.6C12 6.2 13.5 5 15.7 5 19.5 5 21.5 9 19.5 12.5 17 16.5 12 21 12 21z"/></svg>
+    <svg class="ambient-dot" data-parallax="0.07" style="top:84%;left:11%;width:19px;--dur:11s;--delay:1.5s;--dx:10px;--dy:-16px;--rot:16deg" viewBox="0 0 24 24"><path fill="#D8CEEE" d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/></svg>
+  </div>
+
+  <div class="app-shell gate-mode" id="app-shell">
+    <!-- Persistent Top Bar -->
+    <header class="top-bar" id="top-bar" hidden>
+      <div class="top-brand">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#E7A526" d="M3 17l2-10 4.5 4L12 5l2.5 6L19 7l2 10H3z"/>
+          <rect x="4" y="18" width="16" height="2.6" rx="1.3" fill="#D95770"/>
+        </svg>
+        <span class="top-brand-title">Untuk Rossie</span>
+        <span class="top-brand-year">2026 → 2027</span>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="icon-pill" id="music-toggle-main" aria-label="Putar musik latar lembut">
+          <span class="music-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span class="music-label">Musik</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- =================== OWNER RECAP VIEW (?view=rekap) =================== -->
+    <section class="recap-shell" id="recap-section" hidden aria-labelledby="recap-title">
+      <div class="recap-card" style="text-align:center;">
+        <span class="gate-eyebrow">Panel Khusus Pembuat Hadiah</span>
+        <h1 class="gate-title" id="recap-title">Rekap Interaksi Rossie</h1>
+        <p class="gate-copy" id="recap-auth-status">Masuk dengan akun Google kamu (<strong>febrianto142004@gmail.com</strong>) untuk melihat balasan surat, Bucket List tersinkron, dan statistik lucu secara real-time.</p>
+        <div class="letter-actions">
+          <button type="button" class="btn btn-primary" id="btn-recap-signin">Masuk Google (Admin)</button>
+          <button type="button" class="btn btn-secondary" id="btn-recap-signout" hidden>Keluar</button>
+          <a href="./" class="btn btn-soft" style="text-decoration:none;">Lihat Website Hadiah</a>
+        </div>
+        <p class="reply-feedback is-warn" id="recap-error" hidden></p>
+      </div>
+
+      <div id="recap-content" hidden style="display:flex;flex-direction:column;gap:16px;">
+        <div class="recap-card">
+          <h2 class="stat-title" style="margin-block-end:12px;">Statistik Lucu</h2>
+          <div class="recap-kpis">
+            <div class="recap-kpi">
+              <div class="recap-kpi-val" id="recap-marklee">0</div>
+              <div class="recap-kpi-lbl">Percobaan Klik Mark Lee</div>
+            </div>
+            <div class="recap-kpi">
+              <div class="recap-kpi-val" id="recap-quiz">0/5</div>
+              <div class="recap-kpi-lbl">Skor Kuis</div>
+            </div>
+            <div class="recap-kpi">
+              <div class="recap-kpi-val" id="recap-letter">Belum</div>
+              <div class="recap-kpi-lbl">Status Amplop 3D</div>
+            </div>
+            <div class="recap-kpi">
+              <div class="recap-kpi-val" id="recap-bucket-ratio">0/0</div>
+              <div class="recap-kpi-lbl">Bucket List Tercentang</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="recap-card">
+          <h2 class="stat-title" style="margin-block-end:10px;">Balasan Surat dari Rossie</h2>
+          <div id="recap-replies" class="sent-replies" style="margin-block-start:0;padding-block-start:0;border:0;">
+            <p class="stat-note">Belum ada balasan surat yang masuk.</p>
+          </div>
+        </div>
+
+        <div class="recap-card">
+          <h2 class="stat-title" style="margin-block-end:10px;">Daftar Bucket List 2027 Tersinkron</h2>
+          <ul id="recap-bucket-list" class="bucket-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================== GATE / KUNCI RAHASIA =================== -->
+    <section class="gate-wrap" id="gate-section" aria-label="Gerbang pembuka hadiah">
+      <div class="gate-topbar">
+        <button type="button" class="icon-pill" id="music-toggle-gate" aria-label="Putar musik latar lembut">
+          <span class="music-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span class="music-label">Putar Musik</span>
+        </button>
+      </div>
+
+      <div class="gate-card tilt-card" data-tilt data-tilt-max="4">
+        <div class="gate-progress" id="gate-progress" aria-hidden="true">
+          <span class="gate-dot is-active"></span>
+          <span class="gate-dot"></span>
+          <span class="gate-dot"></span>
+          <span class="gate-dot"></span>
+          <span class="gate-dot"></span>
+          <span class="gate-dot"></span>
+        </div>
+
+        <!-- Step 0: Pembuka -->
+        <div class="gate-step" data-gate-step="0">
+          <div class="gate-illus bob-gentle" aria-hidden="true">
+            <svg viewBox="0 0 100 100" fill="none">
+              <circle cx="50" cy="52" r="40" fill="#FFE6EC"/>
+              <path d="M22 66L28 34L42 48L50 28L58 48L72 34L78 66H22Z" fill="#FFD166" stroke="#C98617" stroke-width="3" stroke-linejoin="round"/>
+              <rect x="24" y="66" width="52" height="9" rx="4.5" fill="#D95770"/>
+              <circle cx="28" cy="32" r="4" fill="#F49772"/>
+              <circle cx="50" cy="24" r="4.5" fill="#D95770"/>
+              <circle cx="72" cy="32" r="4" fill="#F49772"/>
+              <path d="M45 55c0-3 2.3-4.5 5-1.5 2.7-3 5-1.5 5 1.5 0 3.5-5 6.5-5 6.5s-5-3-5-6.5z" fill="#D95770"/>
+            </svg>
+          </div>
+          <span class="gate-eyebrow">Akses Khusus Sang Princess</span>
+          <h1 class="gate-title">Halo Rossie.</h1>
+          <p class="gate-copy">Maaf, <em>website</em> ini cuma bisa dibuka sama orang paling cantik se-Pekalongan.</p>
+          <div class="gate-note">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0"><path fill="#C98617" d="M12 2L1 21h22L12 2zm1 15h-2v-2h2v2zm0-4h-2V9h2v4z"/></svg>
+            <span>Peringatan: buka halaman ini berisiko bikin senyum-senyum sendiri.</span>
+          </div>
+          <div class="gate-buttons">
+            <button type="button" class="btn btn-primary btn-block" id="btn-gate-start">Oke, Siap Senyum!</button>
+          </div>
+        </div>
+
+        <!-- Step 1: Soal Mark Lee -->
+        <div class="gate-step" data-gate-step="1" hidden>
+          <div class="gate-illus bob-gentle" aria-hidden="true">
+            <svg viewBox="0 0 100 100" fill="none">
+              <circle cx="50" cy="50" r="39" fill="#E7F6EC"/>
+              <path d="M50 76s-22-14-26-26c-3-10 3-18 12-18 6 0 10.5 3.4 14 8.2C53.5 35.4 58 32 64 32c9 0 15 8 12 18-4 12-26 26-26 26z" fill="#D95770"/>
+              <path d="M24 26l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#FFD166"/>
+              <path d="M77 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#F49772"/>
+            </svg>
+          </div>
+          <span class="gate-eyebrow">Pertanyaan 1 dari 4 • Uji Kejujuran</span>
+          <h2 class="gate-title">Soal Mark Lee</h2>
+          <p class="gate-copy">Pilih jujur: ketemu Mark Lee 5 menit, atau sama aku seumur hidup?</p>
+          <div class="dodge-arena" id="dodge-arena">
+            <button type="button" class="btn btn-primary btn-block" data-gate-next="2">Sama kamu lah</button>
+            <div class="dodge-zone" id="dodge-zone">
+              <button type="button" class="btn btn-secondary dodge-btn" id="btn-mark-lee">Mark Lee</button>
+            </div>
+          </div>
+          <p class="dodge-hint" id="dodge-hint" aria-live="polite"></p>
+        </div>
+
+        <!-- Step 2: Soal Salting -->
+        <div class="gate-step" data-gate-step="2" hidden>
+          <div class="gate-illus bob-gentle" aria-hidden="true">
+            <svg viewBox="0 0 100 100" fill="none">
+              <circle cx="50" cy="50" r="39" fill="#FFE8DA"/>
+              <circle cx="50" cy="52" r="28" fill="#FFD8A8" stroke="#D98B4E" stroke-width="2.5"/>
+              <circle cx="37" cy="56" r="6" fill="#F295A6" opacity="0.7"/>
+              <circle cx="63" cy="56" r="6" fill="#F295A6" opacity="0.7"/>
+              <path d="M36 46c2-3 6-3 8 0" stroke="#3A2329" stroke-width="3" stroke-linecap="round"/>
+              <path d="M56 46c2-3 6-3 8 0" stroke="#3A2329" stroke-width="3" stroke-linecap="round"/>
+              <path d="M40 60c3 5 17 5 20 0" stroke="#3A2329" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <span class="gate-eyebrow">Pertanyaan 2 dari 4 • Detektor Salting</span>
+          <h2 class="gate-title">Soal Salting</h2>
+          <p class="gate-copy">Katanya yang lebih dewasa jago nahan salting. Yakin nggak senyum baca ini?</p>
+          <div class="gate-buttons">
+            <button type="button" class="btn btn-primary btn-block" data-gate-next="3">Udah senyum nih</button>
+            <button type="button" class="btn btn-secondary btn-block" id="btn-biasa-aja">Biasa aja</button>
+          </div>
+        </div>
+
+        <!-- Step 3: Soal Jarak -->
+        <div class="gate-step" data-gate-step="3" hidden>
+          <div class="gate-illus bob-gentle" aria-hidden="true">
+            <svg viewBox="0 0 100 100" fill="none">
+              <circle cx="50" cy="50" r="39" fill="#EDE7FA"/>
+              <path d="M26 60c8-18 40-18 48 0" stroke="#D95770" stroke-width="3" stroke-dasharray="5 5" stroke-linecap="round"/>
+              <circle cx="26" cy="60" r="9" fill="#F49772"/>
+              <circle cx="74" cy="60" r="9" fill="#D95770"/>
+              <path d="M50 38c0-3 2.5-4.5 5.2-1.8 2.7-2.7 5.2-1.2 5.2 1.8 0 3.7-5.2 7-5.2 7s-5.2-3.3-5.2-7z" transform="translate(-5,-2)" fill="#D95770"/>
+            </svg>
+          </div>
+          <span class="gate-eyebrow">Pertanyaan 3 dari 4 • Uji Geografi Hati</span>
+          <h2 class="gate-title">Pekalongan ↔ Purwokerto</h2>
+          <p class="gate-copy">Pekalongan–Purwokerto emang jauh, tapi kenapa di kepalaku kamu paling deket?</p>
+          <div class="gate-buttons">
+            <button type="button" class="btn btn-primary btn-block" data-gate-next="4">Karena kangen</button>
+            <button type="button" class="btn btn-secondary btn-block" id="btn-nggak-tau">Nggak tau</button>
+          </div>
+          <p class="dodge-hint" id="distance-hint" aria-live="polite"></p>
+        </div>
+
+        <!-- Step 4: Soal Tahun Baru -->
+        <div class="gate-step" data-gate-step="4" hidden>
+          <div class="gate-illus bob-gentle" aria-hidden="true">
+            <svg viewBox="0 0 100 100" fill="none">
+              <circle cx="50" cy="50" r="39" fill="#FFF0C7"/>
+              <path d="M50 20l4 13 13 4-13 4-4 13-4-13-13-4 13-4z" fill="#E7A526"/>
+              <path d="M27 52l2.5 7.5 7.5 2.5-7.5 2.5-2.5 7.5-2.5-7.5-7.5-2.5 7.5-2.5z" fill="#D95770"/>
+              <path d="M72 56l2.5 7.5 7.5 2.5-7.5 2.5-2.5 7.5-2.5-7.5-7.5-2.5 7.5-2.5z" fill="#F49772"/>
+              <text x="50" y="79" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="16" font-weight="700" fill="#3A2329">2027</text>
+            </svg>
+          </div>
+          <span class="gate-eyebrow">Pertanyaan 4 dari 4 • Perpanjangan Kontrak</span>
+          <h2 class="gate-title">Soal Tahun Baru</h2>
+          <p class="gate-copy">Tahun boleh ganti, tapi orang yang mau aku repotin tiap hari tetep kamu. <em>Deal</em>?</p>
+          <div class="gate-buttons">
+            <button type="button" class="btn btn-primary btn-block" id="btn-deal">Deal banget!</button>
+            <button type="button" class="btn btn-secondary btn-block disappear-btn" id="btn-pikir-dulu">Pikir dulu</button>
+          </div>
+          <p class="dodge-hint" id="deal-hint" aria-live="polite"></p>
+        </div>
+
+        <!-- Step 5: Penutup Gate -->
+        <div class="gate-step" data-gate-step="5" hidden>
+          <div class="gate-illus bob-gentle" aria-hidden="true">
+            <svg viewBox="0 0 100 100" fill="none">
+              <circle cx="50" cy="50" r="39" fill="#D7F0E3"/>
+              <circle cx="50" cy="50" r="24" fill="#FFFFFF" stroke="#296B50" stroke-width="3"/>
+              <path d="M39 51l7.5 7.5L62 43" stroke="#296B50" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <span class="stamp-badge">✓ Terverifikasi Sistem Hati</span>
+          <h2 class="gate-title">Nah gitu dong!</h2>
+          <p class="gate-copy">Udah kesimpen di sistem ya, nggak bisa di-<em>cancel</em>.</p>
+          <p class="gate-copy"><strong>Oke <em>fix</em>, kontrak sayang diperpanjang otomatis tanpa batas waktu.</strong></p>
+          <div class="gate-buttons">
+            <button type="button" class="btn btn-primary btn-block" id="btn-enter-main">Buka Kenangan 2026 →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================== MAIN STORY APP =================== -->
+    <main class="story-main" id="story-main" hidden>
+
+      <!-- BAB 1: OUR YEAR IN REVIEW (WRAPPED) -->
+      <section class="chapter" id="sec-wrapped" aria-labelledby="wrapped-title">
+        <div class="hero-wrapped tilt-card" data-tilt data-tilt-max="6">
+          <p class="hero-wrapped-kicker">Our 2026 Wrapped</p>
+          <div class="hero-wrapped-num">2 Tahun</div>
+          <h1 class="hero-wrapped-label" id="wrapped-title">Saling Menjaga dalam Diam</h1>
+          <p class="hero-wrapped-desc">Belum resmi di status, tapi hati udah lama sama-sama tahu. Dua tahun penuh tawa, cerita, dan nyaman.</p>
+          <div class="princess-tag">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#E7A526" d="M3 17l2-10 4.5 4L12 5l2.5 6L19 7l2 10H3z"/>
+              <rect x="4" y="18" width="16" height="2.4" rx="1.2" fill="#D95770"/>
+            </svg>
+            <span>Mellysa Dwi Rossita • Sang Princess</span>
+          </div>
+        </div>
+
+        <div class="wrapped-grid">
+          <article class="stat-card tilt-card reveal-item" data-tilt data-tilt-max="5" style="--stagger:40ms">
+            <div class="stat-card-top">
+              <h2 class="stat-title">Menu Andalan Rossie</h2>
+              <span class="stat-badge peach">Top 3 Favorit</span>
+            </div>
+            <div class="food-row">
+              <div class="food-chip">
+                <svg width="38" height="38" viewBox="0 0 48 48" aria-hidden="true">
+                  <ellipse cx="24" cy="27" rx="16" ry="11" fill="#3A2329"/>
+                  <ellipse cx="24" cy="23" rx="16" ry="10" fill="#FFFDF8" stroke="#3A2329" stroke-width="2"/>
+                  <ellipse cx="24" cy="23" rx="10" ry="6" fill="#F2846B"/>
+                  <path d="M18 22c2-1 4-1 6 0" stroke="#FFD6CC" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                <span>Sushi</span>
+              </div>
+              <div class="food-chip">
+                <svg width="38" height="38" viewBox="0 0 48 48" aria-hidden="true">
+                  <ellipse cx="24" cy="30" rx="18" ry="10" fill="#FFE6EC" stroke="#D95770" stroke-width="2"/>
+                  <ellipse cx="24" cy="28" rx="13" ry="6.5" fill="#9E5E42"/>
+                  <circle cx="19" cy="27" r="3" fill="#F49772"/>
+                  <circle cx="28" cy="26" r="2.8" fill="#5CA06C"/>
+                  <circle cx="25" cy="30" r="2.5" fill="#FFD166"/>
+                </svg>
+                <span>Selat Solo</span>
+              </div>
+              <div class="food-chip">
+                <svg width="38" height="38" viewBox="0 0 48 48" aria-hidden="true">
+                  <rect x="11" y="10" width="26" height="28" rx="5" fill="#5A332A"/>
+                  <rect x="14" y="13" width="9" height="9" rx="2" fill="#744337"/>
+                  <rect x="25" y="13" width="9" height="9" rx="2" fill="#744337"/>
+                  <rect x="14" y="24" width="9" height="9" rx="2" fill="#744337"/>
+                  <rect x="25" y="24" width="9" height="9" rx="2" fill="#744337"/>
+                </svg>
+                <span>Dark Choco</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="stat-card tilt-card reveal-item" data-tilt data-tilt-max="5" style="--stagger:90ms">
+            <div class="stat-card-top">
+              <h2 class="stat-title">Jejak Jalan-Jalan Kita</h2>
+              <span class="stat-badge mint">7 Kota ✓</span>
+            </div>
+            <div class="route-banner">
+              <span>Pekalongan</span>
+              <span class="route-line" aria-hidden="true"></span>
+              <span>Purwokerto</span>
+            </div>
+            <div class="city-pills">
+              <span class="city-pill">✓ Semarang</span>
+              <span class="city-pill">✓ Keliling PWT</span>
+              <span class="city-pill">✓ Wonosobo</span>
+              <span class="city-pill">✓ Cilacap</span>
+              <span class="city-pill">✓ Jogja</span>
+              <span class="city-pill">✓ Solo</span>
+              <span class="city-pill">✓ Bandung</span>
+              <span class="city-pill soon">✦ Kebumen (coming soon!)</span>
+            </div>
+          </article>
+
+          <div class="split-stats">
+            <article class="stat-card tilt-card reveal-item" data-tilt data-tilt-max="6" style="--stagger:130ms">
+              <span class="stat-badge honey" style="margin-block-end:8px;display:inline-block;">Statistik Tawa</span>
+              <div class="big-glyph">∞ kali</div>
+              <p class="stat-note">Berkali-kali ketawa bareng sampai aku cuma pengen terus ketawa sama kamu.</p>
+            </article>
+            <article class="stat-card tilt-card reveal-item" data-tilt data-tilt-max="6" style="--stagger:170ms">
+              <span class="stat-badge" style="margin-block-end:8px;display:inline-block;">Target 2027</span>
+              <div class="big-glyph">Kebumen</div>
+              <p class="stat-note">Satu kota lagi yang belum sempat kita datengin bareng. Tunggu jadwalnya ya!</p>
+            </article>
+          </div>
+
+          <article class="stat-card soundtrack-card tilt-card reveal-item" data-tilt data-tilt-max="5" style="--stagger:210ms">
+            <div class="vinyl" id="wrapped-vinyl" aria-hidden="true"><span class="vinyl-dot"></span></div>
+            <div class="soundtrack-info">
+              <span class="stat-badge lav" style="display:inline-block;">Soundtrack Rossie</span>
+              <h3 class="stat-title" style="margin-block-start:6px;font-size:1rem;">Playlist Favorit di Perjalanan</h3>
+              <div class="soundtrack-list">
+                <span class="song-chip">♪ NCT</span>
+                <span class="song-chip">♪ K-Pop</span>
+                <span class="song-chip">♪ I Like Me Better</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- BAB 2: SCRAPBOOK 3D POLAROID TIMELINE -->
+      <section class="chapter" id="sec-memories" aria-labelledby="memories-title">
+        <div class="section-head reveal-item">
+          <span class="section-kicker">Scrapbook 3D Kenangan</span>
+          <h2 class="section-title" id="memories-title">Momen yang Pengen Aku Ulang</h2>
+          <p class="section-sub">Ketuk <strong>Balik Foto</strong> di tiap polaroid buat baca catatan rahasia di belakangnya.</p>
+        </div>
+        <div class="timeline-list" id="timeline-list"></div>
+        <p class="hint-line">Ketuk <strong>LIVE</strong> untuk momen gerak, <strong>Balik Foto</strong> untuk catatan belakang, atau ketuk foto untuk layar penuh.</p>
+      </section>
+
+      <!-- BAB 3: ROMANTIC QUIZ -->
+      <section class="chapter" id="sec-quiz" aria-labelledby="quiz-title">
+        <div class="section-head reveal-item">
+          <span class="section-kicker">Mini Game Spesial</span>
+          <h2 class="section-title" id="quiz-title">Kuis Kecil Tentang Kita</h2>
+          <p class="section-sub">5 soal ringan — tenang, jawabannya udah ada di hati kamu.</p>
+        </div>
+        <div class="quiz-card reveal-item" id="quiz-card">
+          <div id="quiz-active-view">
+            <div class="quiz-head">
+              <span class="quiz-step-label" id="quiz-step-label">Soal 1 dari 5</span>
+              <span class="stat-badge honey" id="quiz-score-badge">Skor: 0/5</span>
+            </div>
+            <div class="quiz-bar" aria-hidden="true"><div class="quiz-bar-fill" id="quiz-bar-fill"></div></div>
+            <span class="quiz-topic" id="quiz-topic"></span>
+            <h3 class="quiz-question" id="quiz-question"></h3>
+            <div class="quiz-options" id="quiz-options"></div>
+            <p class="quiz-feedback" id="quiz-feedback" aria-live="polite"></p>
+          </div>
+
+          <div class="quiz-result" id="quiz-result-view" hidden>
+            <div class="quiz-trophy bob-gentle" aria-hidden="true">
+              <svg viewBox="0 0 80 80" fill="none">
+                <circle cx="40" cy="40" r="35" fill="#FFF0C7"/>
+                <path d="M24 22h32v14c0 9-7 16-16 16s-16-7-16-16V22z" fill="#FFD166" stroke="#C98617" stroke-width="3" stroke-linejoin="round"/>
+                <path d="M24 26h-7c0 9 3 13 7 14M56 26h7c0 9-3 13-7 14" stroke="#C98617" stroke-width="3" stroke-linecap="round"/>
+                <path d="M40 52v8M29 62h22" stroke="#C98617" stroke-width="3.5" stroke-linecap="round"/>
+                <path d="M36 35c0-2 1.7-3 3.5-1.2 1.8-1.8 3.5-.8 3.5 1.2 0 2.5-3.5 4.8-3.5 4.8s-3.5-2.3-3.5-4.8z" fill="#D95770"/>
+              </svg>
+            </div>
+            <h3 class="section-title" style="font-size:1.35rem;">Lulus dengan Nilai 100!</h3>
+            <p class="section-sub" style="margin-block:8px 16px;">Nggak salah pilih memang. Kamu resmi jadi pemegang gelar <strong>Partner Paling Mengerti Aku</strong> edisi 2026–2027.</p>
+            <div class="letter-actions">
+              <button type="button" class="btn btn-primary" id="btn-quiz-fireworks">Rayakan Lagi!</button>
+              <button type="button" class="btn btn-secondary" id="btn-quiz-retry">Ulangi Kuis</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BAB 4: BUCKET LIST 2027 -->
+      <section class="chapter" id="sec-bucket" aria-labelledby="bucket-title">
+        <div class="section-head reveal-item">
+          <span class="section-kicker">Kapsul Waktu &amp; Rencana</span>
+          <h2 class="section-title" id="bucket-title">Bucket List Kita 2027</h2>
+          <p class="section-sub">Centang yang sudah tercapai atau tambah harapan baru — bisa disinkronkan langsung ke Cloud.</p>
+        </div>
+        <div class="bucket-card reveal-item">
+          <div class="sync-bar" id="sync-bar">
+            <span class="sync-info" id="sync-info">Tersimpan di HP ini. Masuk Google (1 tap) biar langsung sinkron ke HP aku juga!</span>
+            <button type="button" class="btn btn-mint btn-sm" id="btn-cloud-sync">Sinkronkan</button>
+          </div>
+          <div class="bucket-summary">
+            <span class="bucket-summary-text" id="bucket-summary-text">Ayo wujudkan satu per satu bareng!</span>
+            <span class="bucket-count" id="bucket-count">0 / 5</span>
+          </div>
+          <ul class="bucket-list" id="bucket-list"></ul>
+
+          <form class="bucket-form" id="bucket-form">
+            <h3 class="bucket-form-title">+ Tambah Harapan Rossie untuk 2027</h3>
+            <label for="bucket-input-title" class="sr-only">Judul harapan</label>
+            <input type="text" id="bucket-input-title" class="field-input" placeholder="Misal: Jalan-jalan ke Kebumen & makan sushi..." maxlength="100" required>
+            <label for="bucket-input-desc" class="sr-only">Catatan singkat (opsional)</label>
+            <input type="text" id="bucket-input-desc" class="field-input" placeholder="Catatan singkat (opsional)" maxlength="240">
+            <button type="submit" class="btn btn-soft btn-block">Simpan ke Daftar 2027</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- BAB 5: AMPLOP 3D + SURAT + BALAS SURAT -->
+      <section class="chapter" id="sec-letter" aria-labelledby="letter-title">
+        <div class="section-head reveal-item">
+          <span class="section-kicker">Pesan Terakhir</span>
+          <h2 class="section-title" id="letter-title">Surat Kecil Tahun Baru</h2>
+          <p class="section-sub">Buka amplop 3D ini kalau udah siap senyum lagi.</p>
+        </div>
+
+        <div class="letter-stage">
+          <!-- Layer 3: 3D Opening Envelope -->
+          <div class="envelope-3d reveal-item" id="envelope-box">
+            <div class="envelope-body">
+              <div class="envelope-slip" aria-hidden="true">
+                <div class="envelope-slip-line">Untuk Rossie tersayang...</div>
+                <div class="envelope-slip-bars">
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                </div>
+              </div>
+              <div class="envelope-flap-3d" aria-hidden="true"></div>
+              <div class="wax-seal bob-gentle" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24"><path fill="currentColor" d="M12 21s-7-4.5-9.5-8.5C.5 9 2.5 5 6.3 5c2.2 0 3.7 1.2 4.7 2.6C12 6.2 13.5 5 15.7 5 19.5 5 21.5 9 19.5 12.5 17 16.5 12 21 12 21z"/></svg>
+              </div>
+              <p class="envelope-to">Untuk: Mellysa Dwi Rossita</p>
+              <p class="envelope-sub">Sang Princess • Selamat Tahun Baru 2027</p>
+              <button type="button" class="btn btn-primary" id="btn-open-letter">Buka Amplop 3D</button>
+            </div>
+          </div>
+
+          <article class="letter-paper" id="letter-paper" hidden>
+            <p class="letter-date">31 Desember 2026 → 1 Januari 2027</p>
+            <div class="letter-body">
+              <p>Hai kamu,</p>
+              <p>Makasih ya udah jadi bagian terbaik di tahun 2026 ini. Makasih udah mau sabar, udah nemenin ketawa di hal-hal receh, dan tetap jadi tempat paling nyaman buat pulang bahkan pas hari lagi capek-capeknya.</p>
+              <p>Masuk ke tahun 2027, aku nggak janji semuanya bakal selalu mulus. Pasti bakal ada hari yang berat atau momen di mana kita beda pendapat. Tapi satu hal yang pasti, aku tetap mau ngelewatin semuanya bareng kamu.</p>
+              <p>Semoga tahun baru ini bawa lebih banyak hal baik, rezeki yang lancar, dan lebih banyak alasan buat kamu senyum tiap hari.</p>
+              <p><strong>Selamat Tahun Baru 2027. Tetap sehat, tetap bahagia, dan tetap jadi kamu yang aku sayang, ya.</strong></p>
+            </div>
+            <p class="letter-sign">Dari aku di Purwokerto,<br>yang selalu kangen Rossie</p>
+            <div class="letter-actions">
+              <button type="button" class="btn btn-primary" id="btn-fireworks-again">Kembang Api Hati Lagi</button>
+              <button type="button" class="btn btn-secondary" id="btn-replay-gate">Ulangi dari Awal</button>
+            </div>
+          </article>
+
+          <!-- Reply Box (appears once the letter is opened) -->
+          <div class="reply-card" id="reply-card" hidden>
+            <h3 class="reply-title">Balas Surat untuk Aku 💌</h3>
+            <p class="reply-sub">Tulis apa aja yang kamu rasain atau harapan buat 2027 — langsung tersimpan buat aku baca!</p>
+            <form id="reply-form">
+              <div class="mood-pills" id="mood-pills" role="group" aria-label="Pilih mood balasan"></div>
+              <label for="reply-message" class="sr-only">Pesan balasan surat</label>
+              <textarea id="reply-message" class="field-textarea" placeholder="Tulis balasan kamu di sini ya princess..." maxlength="2000" required></textarea>
+              <button type="submit" class="btn btn-primary btn-block" id="btn-send-reply" style="margin-block-start:10px;">Kirim Balasan Surat</button>
+            </form>
+            <p class="reply-feedback" id="reply-feedback" aria-live="polite" hidden></p>
+            <div class="sent-replies" id="sent-replies" hidden></div>
+          </div>
+        </div>
+
+        <p class="footer-note">Dibuat khusus untuk Mellysa Dwi Rossita (Rossie) • 2026 → 2027</p>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation Dock -->
+    <nav class="bottom-nav" id="bottom-nav" aria-label="Navigasi bab" hidden>
+      <a href="#sec-wrapped" class="nav-pill is-active" data-nav="sec-wrapped">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.6 5.6L21 8.5l-4.5 4.4 1.1 6.1L12 16l-5.6 3 1.1-6.1L3 8.5l6.4-.9z"/></svg>
+        <span>Wrapped</span>
+      </a>
+      <a href="#sec-memories" class="nav-pill" data-nav="sec-memories">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="M21 15l-5-5-8 8"/></svg>
+        <span>Momen</span>
+      </a>
+      <a href="#sec-quiz" class="nav-pill" data-nav="sec-quiz">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 014.3 1.8c0 1.6-1.8 2-1.8 3.2"/><circle cx="12" cy="17.2" r="0.6" fill="currentColor"/></svg>
+        <span>Kuis</span>
+      </a>
+      <a href="#sec-bucket" class="nav-pill" data-nav="sec-bucket">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h9"/></svg>
+        <span>2027</span>
+      </a>
+      <a href="#sec-letter" class="nav-pill" data-nav="sec-letter">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 7l9 6 9-6"/></svg>
+        <span>Surat</span>
+      </a>
+    </nav>
+  </div>
+
+  <!-- Native Modal Dialog: Pop-up pesan lucu / kuis benar / notifikasi -->
+  <dialog id="message-dialog" closedby="any" aria-labelledby="message-dialog-title">
+    <div id="message-dialog-icon" style="inline-size:60px;block-size:60px;margin-inline:auto;" aria-hidden="true"></div>
+    <h1 class="dialog-title" id="message-dialog-title">Yeay!</h1>
+    <p class="dialog-text" id="message-dialog-text"></p>
+    <p id="message-dialog-extra" style="margin-block-end:14px;" hidden></p>
+    <form method="dialog">
+      <button type="submit" value="ok" class="btn btn-primary btn-block" id="message-dialog-btn" autofocus>Oke!</button>
+    </form>
+  </dialog>
+
+  <!-- Native Modal Dialog: Lightbox foto/Live Video -->
+  <dialog id="lightbox-dialog" class="lightbox-dialog" closedby="any" aria-labelledby="lightbox-title">
+    <div class="lightbox-media" id="lightbox-media"></div>
+    <h1 class="dialog-title" id="lightbox-title" style="font-size:1.12rem;margin-block:2px 4px;"></h1>
+    <p class="dialog-text" id="lightbox-caption" style="font-size:0.86rem;margin-block-end:0;"></p>
+    <div class="lightbox-actions">
+      <button type="button" class="btn btn-soft" id="lightbox-live-btn" hidden>Putar Live Photo</button>
+      <button type="button" class="btn btn-secondary" id="lightbox-close-btn" autofocus>Tutup</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

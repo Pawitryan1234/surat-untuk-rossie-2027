@@ -1,0 +1,234 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: gift_sessions
+// Document ID: {userId} (must match Firebase Auth UID)
+// Fields (all required, strict schema):
+//   - uid: string (1..128 chars, must equal {userId}, immutable)
+//   - displayName: string (0..80 chars)
+//   - markLeeAttempts: int (0..999)
+//   - quizScore: int (0..5)
+//   - quizCompleted: bool
+//   - letterOpened: bool
+//   - letterOpenedAt: string (0..40 chars; empty if unopened)
+//   - createdAt: timestamp (server timestamp on create, immutable)
+//   - updatedAt: timestamp (server timestamp on create and update)
+//
+// Collection: bucket_items
+// Document ID: {itemId} (scoped on create as "{uid}_{itemKey}")
+// Fields (all required, strict schema):
+//   - ownerId: string (1..128 chars, must equal creator UID, immutable)
+//   - itemKey: string (1..64 chars, immutable)
+//   - title: string (1..100 chars)
+//   - desc: string (0..240 chars)
+//   - status: string (1..40 chars)
+//   - done: bool
+//   - isCustom: bool
+//   - sortOrder: int (0..1000)
+//   - createdAt: timestamp (server timestamp on create, immutable)
+//   - updatedAt: timestamp (server timestamp on create and update)
+//
+// Collection: letter_replies
+// Document ID: {replyId} (auto-generated)
+// Fields (all required, strict schema, immutable after creation):
+//   - authorId: string (1..128 chars, must equal creator UID)
+//   - authorName: string (1..80 chars)
+//   - message: string (1..2000 chars)
+//   - mood: string (enum: 'terharu' | 'senyum' | 'kangen' | 'semangat')
+//   - createdAt: timestamp (server timestamp on create)
+//
+// ===============================================================
+// Access Matrix
+// ===============================================================
+//
+// Principals:
+//   - Unauthenticated: Denied on all collections and paths.
+//   - Owner (authenticated user matching userId / ownerId / authorId):
+//       * /gift_sessions/{userId}: get, list (own), create (own), update (own); delete DENIED
+//       * /bucket_items/{itemId}:  get, list (where ownerId == uid), create (own), update (own), delete (own)
+//       * /letter_replies/{replyId}: get, list (where authorId == uid), create (own), delete (own); update DENIED
+//   - Admin (verified email == 'febrianto142004@gmail.com'):
+//       * /gift_sessions/{userId}: get, list (all), delete (all); create/update own only
+//       * /bucket_items/{itemId}:  get, list (all), update (valid), delete (all)
+//       * /letter_replies/{replyId}: get, list (all), delete (all); update DENIED
+//   - All other paths / subcollections: Default DENY.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email_verified == true &&
+        'email' in request.auth.token &&
+        request.auth.token.email == 'febrianto142004@gmail.com';
+    }
+
+    function hasRequiredAndOnlyFields(data, fields) {
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isIntInRange(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    // ===============================================================
+    // Domain Validators (called on both create and update)
+    // ===============================================================
+
+    function isValidGiftSession(data, userId) {
+      let allowedFields = [
+        'uid',
+        'displayName',
+        'markLeeAttempts',
+        'quizScore',
+        'quizCompleted',
+        'letterOpened',
+        'letterOpenedAt',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasRequiredAndOnlyFields(data, allowedFields) &&
+        isNonEmptyString(data.uid, 128) &&
+        data.uid == userId &&
+        isBoundedString(data.displayName, 80) &&
+        isIntInRange(data.markLeeAttempts, 0, 999) &&
+        isIntInRange(data.quizScore, 0, 5) &&
+        data.quizCompleted is bool &&
+        data.letterOpened is bool &&
+        isBoundedString(data.letterOpenedAt, 40) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBucketItem(data) {
+      let allowedFields = [
+        'ownerId',
+        'itemKey',
+        'title',
+        'desc',
+        'status',
+        'done',
+        'isCustom',
+        'sortOrder',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasRequiredAndOnlyFields(data, allowedFields) &&
+        isNonEmptyString(data.ownerId, 128) &&
+        isNonEmptyString(data.itemKey, 64) &&
+        isNonEmptyString(data.title, 100) &&
+        isBoundedString(data.desc, 240) &&
+        isNonEmptyString(data.status, 40) &&
+        data.done is bool &&
+        data.isCustom is bool &&
+        isIntInRange(data.sortOrder, 0, 1000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLetterReply(data) {
+      let allowedFields = [
+        'authorId',
+        'authorName',
+        'message',
+        'mood',
+        'createdAt'
+      ];
+      let allowedMoods = ['terharu', 'senyum', 'kangen', 'semangat'];
+      return hasRequiredAndOnlyFields(data, allowedFields) &&
+        isNonEmptyString(data.authorId, 128) &&
+        isNonEmptyString(data.authorName, 80) &&
+        isNonEmptyString(data.message, 2000) &&
+        data.mood is string &&
+        data.mood in allowedMoods &&
+        data.createdAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Per-user interactive gift session stats
+    match /gift_sessions/{userId} {
+      allow get, list: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) &&
+        isValidGiftSession(request.resource.data, userId) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isOwner(userId) &&
+        isValidGiftSession(request.resource.data, userId) &&
+        areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // User-owned 2027 Bucket List items
+    match /bucket_items/{itemId} {
+      allow get, list: if isAuthenticated() &&
+        (isAdmin() || resource.data.ownerId == request.auth.uid);
+      allow create: if isAuthenticated() &&
+        isValidBucketItem(request.resource.data) &&
+        request.resource.data.ownerId == request.auth.uid &&
+        itemId == request.auth.uid + '_' + request.resource.data.itemKey &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isAuthenticated() &&
+        (isAdmin() || resource.data.ownerId == request.auth.uid) &&
+        isValidBucketItem(request.resource.data) &&
+        areImmutableFieldsUnchanged(['ownerId', 'itemKey', 'createdAt']) &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isAuthenticated() &&
+        (isAdmin() || resource.data.ownerId == request.auth.uid);
+    }
+
+    // Immutable New Year letter replies
+    match /letter_replies/{replyId} {
+      allow get, list: if isAuthenticated() &&
+        (isAdmin() || resource.data.authorId == request.auth.uid);
+      allow create: if isAuthenticated() &&
+        isValidLetterReply(request.resource.data) &&
+        request.resource.data.authorId == request.auth.uid &&
+        request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAuthenticated() &&
+        (isAdmin() || resource.data.authorId == request.auth.uid);
+    }
+
+    // Default deny all other paths and subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
