@@ -162,10 +162,38 @@ function showMessageModal({ title, text, buttonText = 'Oke!', icon = 'heart', ex
 }
 
 // =========================================================================
-// AUDIO BUTTONS
+// AUDIO BUTTONS + YOUTUBE MINI PLAYER TRACK SWITCHER
 // =========================================================================
 document.getElementById('music-toggle-gate').addEventListener('click', () => MusicBox.toggle());
-document.getElementById('music-toggle-main').addEventListener('click', () => MusicBox.toggle());
+document.getElementById('music-toggle-main').addEventListener('click', () => {
+  const wrap = document.getElementById('yt-player-wrap');
+  if (wrap) wrap.dataset.active = '0';
+  MusicBox.toggle();
+});
+
+const ytChips = [...document.querySelectorAll('.song-chip[data-yt-id]')];
+const ytFrame = document.getElementById('yt-player-frame');
+const ytWrap = document.getElementById('yt-player-wrap');
+const ytNowPlaying = document.getElementById('yt-now-playing');
+const ytOpenLink = document.getElementById('yt-open-link');
+
+ytChips.forEach((chip) => {
+  chip.addEventListener('click', () => {
+    const id = chip.dataset.ytId;
+    const title = chip.dataset.ytTitle || 'Lagu Favorit';
+    ytChips.forEach((c) => c.classList.toggle('is-active', c === chip));
+    if (ytWrap) ytWrap.dataset.active = '1';
+    if (MusicBox.isPlaying()) MusicBox.stop();
+    if (ytFrame) {
+      ytFrame.src = `https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1&autoplay=1`;
+      ytFrame.title = title;
+    }
+    if (ytNowPlaying) ytNowPlaying.innerHTML = `Lagu terpilih: <strong>${title}</strong>`;
+    if (ytOpenLink) ytOpenLink.href = `https://www.youtube.com/watch?v=${id}`;
+    const vinyl = document.getElementById('wrapped-vinyl');
+    if (vinyl) vinyl.classList.add('is-spinning');
+  });
+});
 
 // =========================================================================
 // GATE INTERACTIVE FLOW

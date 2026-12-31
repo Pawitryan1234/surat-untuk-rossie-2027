@@ -337,16 +337,33 @@
             </article>
           </div>
 
-          <article class="stat-card soundtrack-card tilt-card reveal-item" data-tilt data-tilt-max="5" style="--stagger:210ms">
-            <div class="vinyl" id="wrapped-vinyl" aria-hidden="true"><span class="vinyl-dot"></span></div>
-            <div class="soundtrack-info">
-              <span class="stat-badge lav" style="display:inline-block;">Soundtrack Rossie</span>
-              <h3 class="stat-title" style="margin-block-start:6px;font-size:1rem;">Playlist Favorit di Perjalanan</h3>
-              <div class="soundtrack-list">
-                <span class="song-chip">♪ NCT</span>
-                <span class="song-chip">♪ K-Pop</span>
-                <span class="song-chip">♪ I Like Me Better</span>
+          <article class="stat-card soundtrack-card tilt-card reveal-item" data-tilt data-tilt-max="4" style="--stagger:210ms">
+            <div class="soundtrack-top">
+              <div class="vinyl" id="wrapped-vinyl" aria-hidden="true"><span class="vinyl-dot"></span></div>
+              <div class="soundtrack-info">
+                <span class="stat-badge lav" style="display:inline-block;">Soundtrack Rossie</span>
+                <h3 class="stat-title" style="margin-block-start:6px;font-size:1rem;">Putar Lagu Asli Langsung</h3>
+                <div class="soundtrack-list" role="group" aria-label="Pilih lagu YouTube">
+                  <button type="button" class="song-chip is-active" data-yt-id="a7fzkqLozwA" data-yt-title="Lauv — I Like Me Better">♪ I Like Me Better</button>
+                  <button type="button" class="song-chip" data-yt-id="zuoSn3ObMz4" data-yt-title="NCT DREAM — Candy">♪ NCT DREAM • Candy</button>
+                  <button type="button" class="song-chip" data-yt-id="VbIf3z2SqHg" data-yt-title="MARK — Child (NCT LAB)">♪ MARK • Child</button>
+                </div>
               </div>
+            </div>
+            <div class="yt-player-wrap" id="yt-player-wrap" data-active="0">
+              <iframe
+                id="yt-player-frame"
+                src="https://www.youtube-nocookie.com/embed/a7fzkqLozwA?rel=0&modestbranding=1"
+                title="Lauv — I Like Me Better"
+                loading="lazy"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerpolicy="strict-origin-when-cross-origin"
+                allowfullscreen>
+              </iframe>
+            </div>
+            <div class="yt-caption-row">
+              <span id="yt-now-playing">Lagu terpilih: <strong>Lauv — I Like Me Better</strong></span>
+              <a id="yt-open-link" class="yt-ext-link" href="https://www.youtube.com/watch?v=a7fzkqLozwA" target="_blank" rel="noopener noreferrer">Buka di YouTube ↗</a>
             </div>
           </article>
         </div>
